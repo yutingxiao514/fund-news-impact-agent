@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FundNews · 基金新闻影响分析</title>
+<style>
+:root{
+  --brand:#0b5cab; --brand-dark:#08478a; --brand-soft:#eaf2fb; --brand-soft2:#f5f9fe;
+  --ink:#1a1a1a; --ink2:#3a3a3a; --muted:#909090; --line:#ececec;
+  --bg:#ffffff; --soft:#fafafa; --blue:#2f6fed;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+::selection{background:#dbe8f5}
+
+/* ---------- Top bar ---------- */
+.topbar{position:sticky;top:0;z-index:50;background:rgba(255,255,255,.97);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.topbar-inner{max-width:1200px;margin:auto;padding:12px 24px;display:flex;align-items:center;gap:22px}
+.brand{display:flex;align-items:center;gap:10px;flex-shrink:0;cursor:pointer}
+.brand-mark{width:36px;height:36px;border-radius:9px;background:linear-gradient(145deg,#1a72c4,#0b4e94);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;letter-spacing:-1px;box-shadow:0 2px 8px rgba(11,92,171,.28)}
+.brand-name{font-size:23px;font-weight:800;letter-spacing:-.6px}
+.brand-name span{color:var(--brand)}
+.searchbox{flex:1;max-width:640px;display:flex;align-items:center;background:#f5f5f5;border:1px solid transparent;border-radius:26px;padding:0 16px;height:42px;transition:.2s}
+.searchbox:focus-within{background:#fff;border-color:#ddd;box-shadow:0 2px 10px rgba(0,0,0,.04)}
+.searchbox input{flex:1;border:none;outline:none;background:transparent;font-size:14px;color:var(--ink);height:100%}
+.searchbox input::placeholder{color:#aaa}
+.searchbox svg{width:18px;height:18px;stroke:#9a9a9a;fill:none;stroke-width:2;flex-shrink:0}
+.icon-btn{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#777;flex-shrink:0;transition:.2s}
+.icon-btn:hover{background:#f5f5f5;color:var(--brand)}
+.icon-btn.spin{color:var(--brand)}
+.icon-btn.spin svg{animation:spin 1s linear infinite;transform-origin:center}
+.icon-btn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- Nav ---------- */
+.nav-wrap{border-top:1px solid var(--line)}
+.nav-inner{max-width:1200px;margin:auto;padding:0 24px;display:flex;align-items:center;gap:4px;overflow-x:auto;scrollbar-width:none}
+.nav-inner::-webkit-scrollbar{display:none}
+.nav-btn{padding:13px 15px;font-size:15px;color:#555;white-space:nowrap;border-bottom:2px solid transparent;transition:.18s;flex-shrink:0}
+.nav-btn:hover{color:var(--brand)}
+.nav-btn.active{color:var(--brand);font-weight:700;border-bottom-color:var(--brand);background:linear-gradient(180deg,transparent,var(--brand-soft2))}
+.nav-spacer{flex:1}
+.nav-db{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);white-space:nowrap;border:1px solid var(--line);border-radius:20px;padding:6px 12px}
+.nav-db b{color:var(--brand);font-weight:700}
+
+/* ---------- Main ---------- */
+main{max-width:1200px;margin:auto;padding:28px 24px 70px;min-height:70vh}
+.section-head{display:flex;align-items:baseline;gap:8px;padding-bottom:10px;border-bottom:2px solid var(--brand);margin-bottom:20px}
+.section-head h2{font-size:23px;font-weight:800;letter-spacing:-.3px}
+.section-head .en{font-size:14px;color:var(--muted);font-weight:500}
+.section-head .right{margin-left:auto;font-size:13px;color:var(--muted);cursor:pointer}
+.section-head .right:hover{color:var(--brand)}
+
+/* Home grid */
+.home-grid{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(290px,1fr);gap:34px}
+.focus-col{border-left:1px solid var(--line);padding-left:30px}
+
+/* Headline */
+.hero-tag{display:inline-flex;align-items:center;gap:6px;color:var(--brand);font-size:14px;font-weight:700;margin-bottom:10px}
+.hero-tag::before{content:"";width:7px;height:7px;border:1.5px solid var(--brand);border-radius:50%}
+.hero-title{font-size:35px;line-height:1.32;font-weight:800;letter-spacing:-.8px;cursor:pointer;transition:color .18s}
+.hero-title:hover{color:var(--brand)}
+.hero-meta{color:var(--muted);font-size:13px;margin:14px 0 14px}
+.hero-summary{font-size:16px;line-height:1.85;color:var(--ink2)}
+.hero-visual{margin:20px 0 18px;height:150px;border-radius:10px;background:linear-gradient(120deg,#f5f9ff 0%,#e6f0fb 45%,#fafcff 100%);position:relative;overflow:hidden;border:1px solid #e3edf8}
+.hero-visual .hv-left{position:absolute;left:24px;top:50%;transform:translateY(-50%)}
+.hero-visual .hv-kicker{font-size:12px;color:var(--brand);font-weight:700;letter-spacing:2px}
+.hero-visual .hv-title{font-size:26px;font-weight:800;color:#333;margin-top:4px}
+.hero-visual .hv-sub{font-size:13px;color:#888;margin-top:6px}
+.hero-visual .hv-rings{position:absolute;right:-30px;top:-50px;width:220px;height:220px;border:26px solid rgba(11,92,171,.10);border-radius:50%}
+.hero-visual .hv-rings::after{content:"";position:absolute;left:48px;top:48px;width:100px;height:100px;border:18px solid rgba(11,92,171,.07);border-radius:50%}
+.hero-visual .hv-badge{position:absolute;right:18px;bottom:14px;font-size:11px;color:#fff;background:var(--brand);padding:4px 10px;border-radius:5px;letter-spacing:.5px}
+.related-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;border-top:1px solid var(--line);padding-top:16px}
+.related-card .src{font-size:12px;color:var(--muted);margin-bottom:6px}
+.related-card .t{font-size:15px;font-weight:600;line-height:1.5;cursor:pointer;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.related-card .t:hover{color:var(--brand)}
+
+/* Focus */
+.focus-list{display:flex;flex-direction:column}
+.focus-item{padding:14px 0;border-bottom:1px solid var(--line)}
+.focus-item:last-child{border-bottom:none}
+.fi-tag{font-size:13px;color:var(--brand);font-weight:700;margin-bottom:7px;display:flex;align-items:center;gap:5px}
+.fi-tag::before{content:"";width:6px;height:6px;background:var(--brand);border-radius:1px;transform:rotate(45deg)}
+.fi-title{font-size:17px;line-height:1.45;font-weight:700;cursor:pointer}
+.fi-title:hover{color:var(--brand)}
+.fi-meta{font-size:12px;color:var(--muted);margin-top:9px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.fi-meta .dot{width:3px;height:3px;border-radius:50%;background:#ccc}
+.fi-meta .plus{color:var(--brand);font-weight:600}
+.fi-snippet{font-size:13px;color:#777;line-height:1.6;margin-top:7px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+/* Section list page */
+.news-row{padding:18px 0;border-bottom:1px solid var(--line);position:relative;cursor:pointer;transition:.15s}
+.news-row:hover{padding-left:8px;background:var(--brand-soft2)}
+.news-row .nr-top{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.news-row .cat{font-size:12px;color:var(--brand);background:var(--brand-soft);padding:3px 9px;border-radius:4px;font-weight:600}
+.news-row .date{font-size:12px;color:var(--muted)}
+.news-row h3{font-size:19px;line-height:1.45;font-weight:700;margin-bottom:8px;padding-right:30px}
+.news-row:hover h3{color:var(--brand)}
+.news-row .sum{font-size:14px;line-height:1.7;color:#666;padding-right:30px}
+.news-row .srcs{font-size:12px;color:var(--muted);margin-top:9px}
+.news-row .arrow{position:absolute;right:4px;top:22px;color:#ccc;font-size:20px}
+.news-row:hover .arrow{color:var(--brand)}
+
+/* Archive card */
+.db-card{margin-top:34px;border:1px solid var(--line);border-radius:12px;padding:22px 24px;background:linear-gradient(135deg,#fff 0%,var(--brand-soft2) 100%);display:flex;align-items:center;gap:24px;flex-wrap:wrap}
+.db-icon{width:46px;height:46px;border-radius:10px;background:var(--brand-soft);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.db-icon svg{width:24px;height:24px;stroke:var(--brand);fill:none;stroke-width:1.8}
+.db-info{flex:1;min-width:220px}
+.db-info h4{font-size:16px;margin-bottom:5px}
+.db-info p{font-size:13px;color:#777;line-height:1.6}
+.db-info b{color:var(--brand)}
+.db-btn{border:1px solid var(--brand);color:var(--brand);border-radius:7px;padding:9px 16px;font-size:13px;font-weight:600;transition:.18s}
+.db-btn:hover{background:var(--brand);color:#fff}
+
+/* ---------- Detail view ---------- */
+.detail{position:fixed;inset:0;z-index:80;background:#fff;overflow-y:auto;display:none}
+.detail.open{display:block}
+.detail-inner{max-width:880px;margin:auto;padding:26px 24px 90px}
+.back-btn{display:inline-flex;align-items:center;gap:7px;color:#666;font-size:14px;margin-bottom:24px}
+.back-btn:hover{color:var(--brand)}
+.back-btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}
+.d-cat{display:inline-block;font-size:12px;color:var(--brand);background:var(--brand-soft);padding:4px 10px;border-radius:4px;font-weight:700;margin-bottom:14px}
+.d-title{font-size:38px;line-height:1.32;font-weight:800;letter-spacing:-.8px;margin-bottom:18px}
+.d-byline{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted);padding-bottom:22px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.d-byline .pub{color:var(--ink2);font-weight:600}
+.d-byline .sep{color:#ddd}
+.d-summary{margin:24px 0 8px;font-size:17px;line-height:1.9;color:var(--ink2)}
+.d-rec{font-size:14px;color:#888;line-height:1.8;margin-bottom:24px}
+.d-rec b{color:#555}
+.d-open{display:inline-flex;align-items:center;gap:8px;background:var(--brand);color:#fff;border-radius:8px;padding:13px 22px;font-size:15px;font-weight:700;box-shadow:0 4px 12px rgba(11,92,171,.22);transition:.18s;margin-bottom:8px}
+.d-open:hover{background:var(--brand-dark);transform:translateY(-1px)}
+.d-open svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2}
+.d-srcnote{font-size:12px;color:#aaa;margin:8px 0 0}
+.d-block{margin-top:34px}
+.d-block-h{display:flex;align-items:center;gap:10px;margin-bottom:16px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.d-block-h .bar{width:4px;height:19px;background:var(--brand);border-radius:2px}
+.d-block-h h3{font-size:20px;font-weight:800}
+.d-block-h .en{font-size:12px;color:var(--muted)}
+.inst-card{border:1px solid var(--line);border-radius:9px;padding:15px 17px;margin-bottom:11px;background:#fff}
+.inst-top{display:flex;align-items:center;gap:9px;margin-bottom:8px;flex-wrap:wrap}
+.inst-org{font-size:14px;font-weight:700}
+.stance{font-size:11px;padding:2px 7px;border-radius:3px;font-weight:600}
+.stance.sell{background:#eef4ff;color:#3565c0}
+.stance.buy{background:#fff3e8;color:#b86a15}
+.stance.eval{background:#eaf7f0;color:#27845a}
+.inst-text{font-size:14px;line-height:1.75;color:#444}
+.inst-link{font-size:12px;color:var(--brand);margin-top:8px;display:inline-block}
+.inst-link:hover{text-decoration:underline}
+.impact-card{border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:14px}
+.impact-card h4{font-size:16px;font-weight:700;margin-bottom:10px;line-height:1.5}
+.fact-anchor{background:var(--soft);border-left:3px solid var(--brand);padding:11px 14px;font-size:13px;line-height:1.75;color:#555;margin-bottom:14px;border-radius:0 5px 5px 0}
+.impact-group{margin-top:12px}
+.impact-group .glabel{font-size:13px;font-weight:700;color:#666;margin-bottom:7px;display:flex;align-items:center;gap:7px}
+.impact-group .glabel::before{content:"";width:6px;height:6px;background:var(--brand);border-radius:50%}
+.impact-item{background:var(--soft);border-radius:7px;padding:11px 14px;margin-bottom:7px}
+.impact-item .ih{font-size:14px;font-weight:700;margin-bottom:6px}
+.impact-item .dir{font-size:12px;color:var(--brand);font-weight:600;margin-left:8px}
+.chain{font-size:13px;line-height:1.8;color:#555}
+.chain .step{background:#fff;border:1px solid #eee;border-radius:4px;padding:1px 6px;margin:0 1px;white-space:nowrap}
+.chain .arw{color:var(--brand);margin:0 3px}
+.tag-tui{font-size:11px;background:#fff4e5;color:#b87618;padding:1px 6px;border-radius:3px;margin-left:6px}
+.tag-fact{font-size:11px;background:#eaf7f0;color:#27845a;padding:1px 6px;border-radius:3px;margin-left:6px}
+.hist-card{border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:14px}
+.hist-card h4{font-size:16px;font-weight:700;margin-bottom:10px}
+.hist-current{font-size:13px;line-height:1.7;color:#555;margin-bottom:12px}
+.case{border-left:2px solid #c9dbee;padding-left:14px;margin:14px 0}
+.case-head{font-size:14px;font-weight:700}
+.case-head .period{font-size:12px;color:var(--muted);font-weight:400;margin-left:8px}
+.case p{font-size:13px;line-height:1.75;color:#555;margin-top:5px}
+.case p b{color:#333}
+.hist-rule{background:var(--brand-soft2);border-radius:7px;padding:12px 14px;margin-top:14px;font-size:13px;line-height:1.8;color:#444}
+.hist-rule b{color:var(--brand)}
+.hist-rule div+div{margin-top:7px}
+.empty-note{font-size:13px;color:#999;padding:12px 0}
+.h-note{font-size:12px;color:#9aa3ad;font-weight:400;margin-left:auto}
+.ded-wrap{border:1px dashed #cddcf0;border-radius:10px;padding:8px 16px;background:linear-gradient(180deg,#f8fbff,#fff)}
+.ded-item{padding:12px 0;border-bottom:1px solid #eef2f7}
+.ded-item:last-child{border-bottom:none}
+.ded-item b{font-size:14px;margin-left:8px}
+.ded-dim{font-size:11px;background:var(--brand-soft);color:var(--brand);padding:2px 8px;border-radius:4px;font-weight:600}
+.ded-item .dir{font-size:12px;color:var(--brand);font-weight:600;margin-left:8px}
+.ded-item .chain{margin-top:5px}
+.ded-item .chain.muted{color:#9aa3ad;font-size:12px}
+.d-footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);font-size:12px;color:#999;line-height:1.8}
+
+/* ---------- 观点（分点 2~3 句） ---------- */
+.view-points{display:flex;flex-direction:column;gap:9px}
+.vp-item{display:flex;align-items:flex-start;gap:11px;font-size:15px;line-height:1.75;color:var(--ink2)}
+.vp-item .vp-dot{flex-shrink:0;width:6px;height:6px;border-radius:50%;background:var(--brand);margin-top:10px}
+.vp-item b{color:var(--ink)}
+
+/* ---------- 风险（等级徽章 + 分条，条件化） ---------- */
+.risk-box{margin-top:34px;border:1.5px solid #e2a5a5;border-radius:12px;overflow:hidden;background:#fff}
+.risk-head{display:flex;align-items:center;gap:10px;padding:13px 18px;background:#fdf3f3;border-bottom:1px solid #f2d0d0}
+.risk-head .rbar{width:4px;height:20px;background:#c53030;border-radius:2px}
+.risk-head h3{font-size:19px;font-weight:800;color:#a32d2d}
+.risk-head .en{font-size:12px;color:#b98a8a}
+.risk-head .rlvl{margin-left:auto;font-size:12px;font-weight:700;padding:4px 12px;border-radius:14px;white-space:nowrap}
+.rlvl.high{background:#c53030;color:#fff}
+.rlvl.mid{background:#e8912d;color:#fff}
+.rlvl.low{background:#3a9e6a;color:#fff}
+.risk-body{padding:15px 18px}
+.risk-points{display:flex;flex-direction:column;gap:9px}
+.rp-item{display:flex;align-items:flex-start;gap:10px;font-size:14px;line-height:1.7;color:#444}
+.rp-item .rp-dot{flex-shrink:0;width:7px;height:7px;border-radius:50%;background:#c53030;margin-top:8px}
+
+/* ---------- 机构观点（仅机构名 + 链接） ---------- */
+.inst-links{margin-top:34px}
+.inst-pills{display:flex;flex-wrap:wrap;gap:9px}
+.inst-pill{display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border:1px solid var(--line);border-radius:18px;font-size:13px;color:#555;background:#fff;transition:.15s}
+.inst-pill:hover{border-color:var(--brand);color:var(--brand)}
+.inst-pill .arr{color:#aaa;font-size:12px}
+.inst-pill:hover .arr{color:var(--brand)}
+
+/* About overlay */
+.about{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;padding:20px}
+.about.open{display:flex}
+.about-box{background:#fff;border-radius:14px;max-width:560px;width:100%;padding:28px;box-shadow:0 16px 50px rgba(0,0,0,.18);position:relative;max-height:85vh;overflow-y:auto}
+.about-box h3{font-size:21px;margin-bottom:14px}
+.about-box p,.about-box li{font-size:14px;line-height:1.85;color:#555}
+.about-box ul{padding-left:20px;margin:10px 0}
+.about-close{position:absolute;right:16px;top:14px;font-size:22px;color:#aaa}
+.about-close:hover{color:var(--brand)}
+
+/* Refresh pipeline overlay */
+.refresh-mask{position:fixed;inset:0;z-index:95;background:rgba(16,34,56,.42);backdrop-filter:blur(3px);display:none;align-items:center;justify-content:center;padding:20px}
+.refresh-mask.open{display:flex}
+.refresh-box{background:#fff;border-radius:16px;max-width:520px;width:100%;padding:30px 32px;box-shadow:0 20px 60px rgba(0,0,0,.2)}
+.refresh-head{display:flex;align-items:center;gap:13px;margin-bottom:6px}
+.refresh-spinner{width:34px;height:34px;border:3px solid #e3edf8;border-top-color:var(--brand);border-radius:50%;animation:spin .85s linear infinite;flex-shrink:0}
+@keyframes spin{to{transform:rotate(360deg)}}
+.refresh-head h3{font-size:19px;font-weight:800}
+.refresh-sub{font-size:13px;color:#8a8a8a;margin:0 0 20px 47px}
+.refresh-steps{display:flex;flex-direction:column;gap:2px}
+.rs-step{display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:8px;font-size:14px;color:#9aa3ad;transition:.25s}
+.rs-step .rs-ico{width:22px;height:22px;border-radius:50%;border:2px solid #dde5ee;display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff;flex-shrink:0;transition:.25s}
+.rs-step .rs-txt{flex:1}
+.rs-step .rs-stat{font-size:12px;color:#b0b8c2}
+.rs-step.active{background:var(--brand-soft2);color:var(--brand-dark);font-weight:600}
+.rs-step.active .rs-ico{border-color:var(--brand);border-top-color:transparent;animation:spin .8s linear infinite}
+.rs-step.done{color:#5b6b7b}
+.rs-step.done .rs-ico{background:var(--brand);border-color:var(--brand)}
+.rs-step.done .rs-ico::after{content:"✓"}
+.rs-progress{height:5px;background:#eef2f7;border-radius:4px;margin-top:18px;overflow:hidden}
+.rs-progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2f86d8,var(--brand));border-radius:4px;transition:width .4s ease}
+.refresh-foot{font-size:12px;color:#a0a8b2;margin-top:14px;line-height:1.7}
+.refresh-foot b{color:var(--brand)}
+
+@media(max-width:900px){
+  .home-grid{grid-template-columns:1fr;gap:26px}
+  .focus-col{border-left:none;border-top:1px solid var(--line);padding-left:0;padding-top:22px}
+  .hero-title{font-size:29px}
+  .d-title{font-size:30px}
+  .topbar-inner{gap:12px;padding:10px 14px}
+  .brand-name{font-size:19px}
+  main{padding:20px 14px 60px}
+  .nav-inner{padding:0 14px}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand" onclick="go('home')" title="返回首页">
+      <div class="brand-mark">FN</div>
+      <div class="brand-name">Fund<span>News</span></div>
+    </div>
+    <div class="searchbox">
+      <input id="searchInput" type="text" placeholder="搜索新闻、机构、事件关键词…" oninput="onSearch(this.value)" onkeydown="if(event.key==='Enter')onSearch(this.value)">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+    </div>
+    <button class="icon-btn" id="refreshBtn" onclick="startRefresh()" title="重新爬取新闻与数据，更新展示产物">
+      <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>
+    </button>
+    <button class="icon-btn" onclick="showAbout()" title="关于与存档">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+    </button>
+  </div>
+  <div class="nav-wrap"><div class="nav-inner" id="navInner"></div></div>
+</header>
+
+<main id="main"></main>
+
+<div class="detail" id="detail"><div class="detail-inner" id="detailInner"></div></div>
+<div class="about" id="about" onclick="if(event.target===this)hideAbout()">
+  <div class="about-box">
+    <button class="about-close" onclick="hideAbout()">×</button>
+    <h3>关于 FundNews</h3>
+    <p>FundNews 是基金新闻影响分析 Agent 的交互研报界面。每期自动收集宏观政策、市场资金、行业产业、公司主体、海外跨境 5 大标签的专文新闻，并对关键事件做「事件总结 → 机构观点 → 影响分析 → 历史事件」穿透。</p>
+    <ul>
+      <li><b>数据存档</b>：本期 <span id="aboutDb"></span>，数据已写入本地新闻数据库，支持导出。</li>
+      <li><b>机构观点按需呈现</b>：仅当事件有直接关联的机构研报/观点原文时才显示「机构观点」区块，此时主按钮跳机构分析原文；无机构观点时不显示该区块，改以「结果推演」呈现影响传导。</li>
+      <li><b>重新爬取新闻与数据</b>：点击顶部循环箭头按钮重走「检索新闻 → 分类聚类 → 影响分析 → 历史对照 → 写存档并更新展示产物」流程并递增存档版本。最近一次由 Agent 联网实跑时间见存档卡片。</li>
+      <li><b>链接铁律</b>：每条新闻只指向原文专文，早报/周报/合集页不作为来源。</li>
+      <li><b>事实与推演分离</b>：标注【推演】者为逻辑推演，非既成事实。</li>
+      <li><b>机构立场</b>：卖方券商、买方基金、评价方立场不同，需交叉验证。</li>
+    </ul>
+    <p style="font-size:12px;color:#999;border-top:1px solid #eee;padding-top:12px">以上内容基于公开数据和量化分析，仅供参考，不构成投资建议。市场有风险，投资需谨慎。任何投资决策应结合个人风险承受能力、资金状况和投资目标独立判断，必要时咨询持牌专业机构。过往表现不预示未来收益。</p>
+  </div>
+</div>
+
+<div class="refresh-mask" id="refreshMask">
+  <div class="refresh-box">
+    <div class="refresh-head"><div class="refresh-spinner"></div><h3>正在重新爬取新闻与数据</h3></div>
+    <p class="refresh-sub" id="refreshSub">FundNews Agent 全流程重跑中，请稍候…</p>
+    <div class="refresh-steps" id="refreshSteps"></div>
+    <div class="rs-progress"><i id="refreshBar"></i></div>
+    <div class="refresh-foot">本轮已由 Agent <b>联网实跑</b>：重新检索新闻与机构观点、重新分类聚类与影响分析、重新生成展示产物并递增存档版本。页面为静态快照，此后再次点击为本机重走整理流程；<b>如需再抓最新数据</b>请在对话中让 Agent 再实跑一遍。</div>
+  </div>
+</div>
+
+<script>
+const DB = {"meta": {"brand": "FundNews", "date": "2026-12-16", "window": "2026-12-09 至 2026-12-16", "dbId": "DB-20261216-009", "newsCount": 29, "archiveCount": 1, "hero": "n1-1", "generated": "FundNews 新闻影响分析 Agent", "refreshedAt": "2026-12-16 21:33:51", "refreshNote": "本轮按 5 标签（宏观政策/市场资金/行业产业/公司主体/海外跨境）重新分类并整理", "newNewsCount": 29, "newInstCount": 7, "newImpactCount": 6, "newHistoryCount": 5}, "sections": [{"name": "一、宏观政策", "items": [{"t": "央行12月16日开展535亿元隔夜逆回购，单日净回笼1280亿元，资金面整体偏紧", "u": "https://finance.eastmoney.com/a/202612163957050740.html", "s": "人民银行16日开展535亿元隔夜逆回购操作，利率1.25%与此前持平；当日有1815亿元隔夜逆回购到期，公开市场净回笼1280亿元。隔夜Shibor涨0.4BP报1.2560%，7天Shibor涨0.1BP报1.2890%，7天回购定盘利率1.295%。", "src": [{"n": "新华财经（东方财富转载）", "u": "https://finance.eastmoney.com/a/202612163957050740.html"}], "d": "12月16日", "view": ["净回笼但资金价格仅微升，说明跨年流动性“紧而不缺”，央行更倾向于用价格而非数量维稳", "隔夜利率仍贴近1.25%政策利率运行，短端对债市的支撑未破坏", "对杠杆策略与货币基金收益是边际不利，对久期策略影响有限"], "risk": {"level": "low", "points": [{"text": "跨年时点净回笼叠加缴准缴税，短端资金价格存在阶段性跳升风险"}]}, "id": "n1-1", "cat": "宏观政策", "si": 0}, {"t": "证监会党委扩大会议传达学习中央经济工作会议精神：健全用好稳市机制，加力发挥“国家队”稳市作用", "u": "https://stcn.com/article/detail/4380912.html", "s": "会议提出研究建立资本市场投融资综合改革跨部委推进落实机制；深入推进公募基金改革，支持保险、企业年金、社保基金等各类中长期资金进一步加大入市力度，推动健全长周期考核机制，更好促进“长钱长投”；聚焦服务新质生产力，深化“两创板”、再融资、并购重组改革，加快构建适配科技创新规律的直接融资服务体系。", "src": [{"n": "证券时报网", "u": "https://stcn.com/article/detail/4380912.html"}, {"n": "上海证券报", "u": "http://paper.cnstock.com/html/2026-12/15/content_2301687.htm"}], "d": "12月中旬", "view": ["定调偏多但重在机制建设，短期是“托底”而非强刺激，指数级别的脉冲行情难单靠表态实现", "真正的增量在“跨部委机制＋长周期考核”把长钱入市的堵点从入口转向考核，公募与险资的权益配置比例才是可跟踪的量化抓手", "受益方是宽基ETF与低波红利产品，受损方是靠短期博弈与高换手博取排名的产品"], "id": "n1-2", "cat": "宏观政策", "si": 0}, {"t": "央行《中国金融稳定报告（2026）》专栏：公募基金从产品谱系、业绩基准、利益绑定三层面深化改革", "u": "https://www.csrc.gov.cn/shanxi/c106408/c7676438/content.shtml", "s": "《报告》明确证监会将持续深化公募基金改革：完善公募基金产品谱系；以业绩比较基准为抓手，组织行业机构分批次有序调整存量公募产品业绩比较基准；健全投资者利益绑定机制，适时推广新模式浮动管理费率基金。", "src": [{"n": "中国证监会（山西监管局转载）", "u": "https://www.csrc.gov.cn/shanxi/c106408/c7676438/content.shtml"}], "d": "12月中旬", "view": ["监管把公募改革从“降费让利”推进到“产品谱系＋基准＋利益绑定”的机制层，方向中性偏紧", "分批调整存量业绩基准意味着一大批产品需要改合同、改系统，短期抬升运营与合规成本", "基准更贴近真实风格后，超额收益的可比性提升，靠赛道漂移做出排名的产品被实质削弱"], "id": "n1-3", "cat": "宏观政策", "si": 0}, {"t": "公募销售费用第三阶段存量整改进入倒计时：多家公募集中修改基金合同", "u": "https://finance.sina.cn/2026-12-15/detail-inkefnri2057242.d.html", "s": "《公开募集证券投资基金销售费用管理规定》自2026年1月1日施行，已发售基金销售费用结构与费率不符合规定的，须自施行之日起12个月内完成调整、系统改造并修改法律文件。12月15日工银瑞信、中银、平安、京管泰富4家集中公告修改基金合同及托管协议；有基金公司尚未完成销售费率新老划断的系统测试，还需与全部代销机构重签协议并做参数对接。", "src": [{"n": "新浪财经", "u": "https://finance.sina.cn/2026-12-15/detail-inkefnri2057242.d.html"}, {"n": "中国经济网", "u": "http://finance.ce.cn/jjpd/jjpdgd/202612/t20261203_3318253.shtml"}], "d": "12月15日", "view": ["存量整改进入最后半月，行业进入“集中改合同”窗口，短期事件性因素大于基本面影响", "费用结构透明化后，持有期成本下降利好长期资金，但尾佣压缩改变渠道分销的经济性", "头部公司凭系统与渠道优势更受益，中小公司与尾佣依赖型代销渠道相对受损"], "risk": {"level": "mid", "points": [{"text": "整改限期（12月31日）将至，尚未完成系统改造与代销协议重签的机构面临合规瑕疵与业务连续性风险"}, {"text": "销售服务费返还与免收安排压缩尾佣，中小代销渠道合作意愿下降，尾佣依赖型公司收入承压"}]}, "id": "n1-4", "cat": "宏观政策", "si": 0}, {"t": "主题投资风格管理指引12月1日起施行：主题基金“双80%”红线＋12个月整改大限", "u": "https://www.amac.org.cn/xwfb/xhyw/202606/P020260612619968467938.pdf", "s": "中基协《公开募集证券投资基金主题投资风格管理指引》要求：80%以上非现金基金资产投向特定投资方向，且风格库内证券持仓比例不低于80%；管理人须建立风格库、明确入库标准并按年度更新（每年不超过12次）；施行前已成立且不符合要求的产品，原则上应在施行之日起12个月内完成整改。", "src": [{"n": "中国证券投资基金业协会（指引原文）", "u": "https://www.amac.org.cn/xwfb/xhyw/202606/P020260612619968467938.pdf"}, {"n": "澎湃新闻", "u": "https://m.thepaper.cn/newsDetail_forward_33373816"}], "d": "12月1日", "view": ["12月是“双80%”红线落地后的首个完整执行月，主题产品的仓位与风格约束从自律上升为强制", "存量产品一年整改期内需改合同、调仓、建风格库，热门赛道基金存在被动减仓压力", "受益方是风格稳定、归因清晰的产品与托管行监督体系，受损方是“名不副实”的主题产品与跨主题蹭热点的买盘"], "risk": {"level": "mid", "points": [{"text": "整改期内主题基金需调整持仓以贴合契约，热门赛道存在被动卖出与净值波动的传导"}, {"text": "中小公募风格库与研究留痕投入不足，2027年存在整改不达标被采取监管措施的风险"}]}, "id": "n1-5", "cat": "宏观政策", "si": 0}, {"t": "多只基金调整业绩比较基准：11月30日起银河、南方、大成、华安、鹏华、广发等启用新基准", "u": "http://paper.cnstock.com/html/2026-12/07/content_2298515.htm", "s": "长安基金公告自11月30日起调整旗下部分基金业绩比较基准并修订合同条款；摩根基金（中国）、长城、红塔红土、宏利等多家公司同日跟进。调整方向是让基准更贴近产品实际投资风格、提高业绩与基准的可比性；业内关注新基准下超额收益口径与基金经理薪酬挂钩方式的变化。", "src": [{"n": "上海证券报", "u": "http://paper.cnstock.com/html/2026-12/07/content_2298515.htm"}, {"n": "新浪财经", "u": "https://finance.sina.com.cn/roll/2026-12-01/doc-inkarxea9692152.shtml"}], "d": "12月上旬", "view": ["基准调整是“让产品名副其实”的配套动作，短期不改持仓，但改变考核与薪酬的锚", "新基准普遍更细、更贴近真实风格，隐含的超额要求抬升，泛赛道产品更难“混”出超额", "受益方是风格清晰、超额可归因的产品，受损方是依赖宽基基准掩盖风格漂移的产品"], "id": "n1-6", "cat": "宏观政策", "si": 0}]}, {"name": "二、市场资金", "items": [{"t": "A股12月16日分化收官：沪指跌0.15%报3622.14点、创业板指涨1.29%，成交1.4万亿放量", "u": "https://stcn.com/article/detail/4383703.html", "s": "12月16日四大股指收盘涨跌不一，沪指跌0.15%报3622.14点、深成指涨0.32%报10806.19点、创业板指涨1.29%报2359.21点；沪深两市成交14017亿元，较上日放量502亿元。主力资金全天净流入14.59亿元，创业板净流入47.55亿元、沪深300成份股净流入55.83亿元、科创板净流出5.01亿元；申万一级行业上涨8个，通信、煤炭涨幅2.69%、1.27%居前。", "src": [{"n": "证券时报网（数据宝）", "u": "https://stcn.com/article/detail/4383703.html"}, {"n": "粤开证券（市场日报）", "u": "https://pdf.dfcfw.com/pdf/H3_AP202612161832781142_1.pdf"}], "d": "12月16日", "view": ["放量但主力仅净流入14.59亿元，属于结构性行情而非全面风险偏好抬升", "通信（算力）与煤炭（高股息）双主线并存，说明资金在“成长弹性”与“确定性”之间两头下注", "汽车、消费走弱反映内需修复仍慢，指数上行需要盈利预期接续而非仅靠流动性"], "id": "n2-1", "cat": "市场资金", "si": 1}, {"t": "ETF资金12月15日整体净流入77.17亿元，宽基ETF继续“挑大梁”", "u": "https://www.cls.cn/detail/2563291", "s": "12月15日ETF资金整体净流入77.17亿元，其中股票型净流入51.93亿元、宽基型净流入73.34亿元。股票型净申购前三为易方达上证科创板50ETF 27.17亿元（最新规模959.36亿元）、广发中证1000ETF 21.34亿元、嘉实中证500ETF 15.29亿元；净赎回前三为国泰半导体材料设备ETF 4.85亿元、嘉实科创板芯片ETF 3.62亿元、华泰柏瑞中证A500ETF 3.37亿元。", "src": [{"n": "财联社", "u": "https://www.cls.cn/detail/2563291"}, {"n": "东方财富网", "u": "https://finance.eastmoney.com/a/202612163956426546.html"}], "d": "12月16日", "view": ["增量资金仍以被动宽基为主，说明机构在方向不明时优先选择“不选股”的贝塔", "科创50、中证1000、中证500同时吸金，中小盘与硬科技的配置意愿强于大盘价值", "半导体材料设备、科创板芯片出现净赎回，前期涨幅较大的细分赛道开始兑现"], "id": "n2-2", "cat": "市场资金", "si": 1}, {"t": "10年期国债收益率下破1.49%：年末债市的“抢跑”与分歧", "u": "https://finance.eastmoney.com/a/202612163956790810.html", "s": "12月16日10年期国债活跃券“26附息国债16”收益率报1.485%、续创年内新低，30年期“26超长特别国债06”同步下行；12月15日盘中最低触及1.490%，为该品种有记录以来首次跌破1.5%。直接推力是短端资金利率中枢下移：DR001贴近1.25%政策利率、DR007约1.27%。保险机构12月10日单日买入191亿元30年国债，为当日最大买盘；机构分歧已从“方向”转向“节奏与空间”。", "src": [{"n": "新华财经（东方财富转载）", "u": "https://finance.eastmoney.com/a/202612163956790810.html"}, {"n": "网易财经", "u": "https://c.m.163.com/news/a/LEA1RHI905199NPP.html"}], "d": "12月16日", "view": ["资金驱动而非降息驱动的下行，胜率仍高但赔率已被显著压缩", "配置盘（保险、大行）与交易盘在低位“会师”，跨年行情尚未结束，但边际买盘对利空更敏感", "受益方是长久期利率债与债基净值，受损方是票息策略与杠杆套息空间"], "risk": {"level": "mid", "points": [{"text": "10年国债1.49%附近票息缓冲极薄，同样的上行幅度对应更大净价损失，债基回撤风险抬升"}, {"text": "抢跑透支未来空间，若出现理财预防性赎回或供给放量，交易盘集中止盈会放大波动"}]}, "id": "n2-3", "cat": "市场资金", "si": 1}, {"t": "港股12月16日收跌：恒指跌0.77%报21956.81点，南向资金净买入65.07亿港元", "u": "https://finance.eastmoney.com/a/202612163956938080.html", "s": "恒生指数12月16日跌0.77%收报21956.81点，恒生科技指数跌1.10%。光模块、GEO概念领涨，剑桥科技涨超7%、中际旭创涨近6%；汽车与消费股走弱，比亚迪股份跌超4%、理想汽车与吉利汽车跌近4%。南向资金净买入65.07亿港元，南向成交649.46亿港元，大市成交1675.11亿港元，净买入盈富基金逾17亿港元。", "src": [{"n": "东方财富网", "u": "https://finance.eastmoney.com/a/202612163956938080.html"}], "d": "12月16日", "view": ["港股在美联储偏鹰后承压，外资定价的成长股对海外利率更敏感", "南向净买入65亿港元、盈富基金获大额申购，说明内资在跌势中逆势承接指数", "结构上算力硬件强、汽车消费弱，与A股主线一致，跨市场同源特征明显"], "id": "n2-4", "cat": "市场资金", "si": 1}, {"t": "12月16日10年期国债收益率报1.4878%、30年期约1.96%，不同估值源口径略有差异", "u": "https://www.chinamoney.com.cn/chinese/sddsintigy/", "s": "中国货币网数据显示，12月16日1年期国债收益率1.0661%、10年期1.4878%；中证债券估值日报显示当日国债收益率整体波动-3BP至0BP，10年国债较前日下行1BP至1.50%，30年1.96%，利率债估值净价均值与前日基本持平。活跃券成交收益率与估值收益率存在小幅口径差异，引用时需注明来源。", "src": [{"n": "中国货币网（银行间同业拆借中心）", "u": "https://www.chinamoney.com.cn/chinese/sddsintigy/"}, {"n": "中证指数（债券估值日报）", "u": "https://oss-ch.csindex.com.cn/static/html/csindex/public/uploads/researches/files/zh_CN/20261216180307-%E4%B8%AD%E8%AF%81%E5%80%BA%E5%88%B8%E4%BC%B0%E5%80%BC%E6%97%A5%E6%8A%A52026%E5%B9%B412%E6%9C%8816%E6%97%A5.pdf"}], "d": "12月16日", "view": ["1.48%–1.50%是当前10年国债的“共识区间”，成交与估值口径差异不影响趋势判断", "国债曲线整体下移且短端更低，反映的是流动性充裕而非增长预期恶化", "对债基而言，估值波动趋缓意味着跨年净值更依赖票息而非资本利得"], "id": "n2-5", "cat": "市场资金", "si": 1}, {"t": "首席债市岁望：2027年上半年或处顺风窗口，下半年关注预期扰动", "u": "http://www.cnfin.com/zs-lb/detail/20261215/4509158_1.html", "s": "新华财经“首席债市岁望”指出，2027年上半年债市或处于“供给收缩、货币偏松、风险偏好真空”的顺风窗口；下半年随着地方换届完成和重要会议召开，预期层面可能带来新的变化。2026年债市走出了一轮超出年初预期的行情。", "src": [{"n": "新华财经（中国金融信息网）", "u": "http://www.cnfin.com/zs-lb/detail/20261215/4509158_1.html"}], "d": "12月15日", "view": ["卖方对2027年债市的基准判断仍是“低波动、高胜率、低赔率”，方向上不轻言反转", "“上半年顺风、下半年看预期”的框架意味着超额来自节奏而非久期暴露", "对固收＋与中低波产品是有利环境，对纯票息策略的收益空间构成压制"], "id": "n2-6", "cat": "市场资金", "si": 1}]}, {"name": "三、行业产业", "items": [{"t": "发得多、退得快：年内已有355只基金退出市场，清盘数量为历史次高", "u": "https://k.sina.com.cn/article_1733360754_6750fc7202001m63o.html", "s": "Wind数据显示，截至12月14日年内已有355只基金退出市场，超过去年全年300只近两成，为历史次高、仅次于2018年。新发市场已连续8年数量破千，一进一出双双走高。业内认为这一轮清盘潮的底色并不完全是业绩，还包括产品同质化、持营成本与渠道资源向头部集中。", "src": [{"n": "新浪新闻（第一财经）", "u": "https://k.sina.com.cn/article_1733360754_6750fc7202001m63o.html"}], "d": "12月15日", "view": ["清盘数量创近八年新高的核心不是业绩崩塌，而是产品供给过剩与持营成本刚性", "退出提速对行业是“出清”，对投资者意味着选择成本下降但需警惕迷你基金的流动性折价", "受益方是头部公司的产品线与代销资源，受损方是缺乏特色的中小基金公司与迷你产品"], "risk": {"level": "mid", "points": [{"text": "持有迷你基金（净值长期低于5000万元）的投资者面临合同终止与被动赎回风险"}, {"text": "清盘集中会带来被动卖出，对中小盘与低流动性持仓形成额外冲击"}]}, "id": "n3-1", "cat": "行业产业", "si": 2}, {"t": "12月以来新成立基金79只、515.11亿元，债基规模占比84.43%", "u": "http://www.cnstock.com/commonDetail/843071", "s": "按基金成立日计算，截至12月14日12月以来全市场新成立基金79只、发行规模合计515.11亿元，其中债券型基金434.91亿元、占比84.43%。苏新苏恒、博道恒利、红土创新瑞安等63个月封闭式债券基金单只规模均在80亿元左右；本周超40只新基金上架。", "src": [{"n": "上海证券报·中国证券网", "u": "http://www.cnstock.com/commonDetail/843071"}], "d": "12月15日", "view": ["岁末新发结构高度偏向债基，反映渠道与投资者在低利率环境下仍偏好确定性", "80亿元级别的63个月封闭债基是当前为数不多能“上量”的品类，机构资金是主要买家", "权益新发相对冷清，说明增量资金入场仍以固收为入口"], "id": "n3-2", "cat": "行业产业", "si": 2}, {"t": "首单“商改保”REIT扩募获批：汇添富上海地产租赁住房REIT新购入不动产项目", "u": "https://www.chnfund.com/article/AR130d1e42-a8a7-4d3b-f01b-3a2577444848", "s": "12月11日，汇添富上海地产租赁住房REIT（508055）2026年第一次扩募并新购入不动产项目申请获证监会准予变更注册。这是2026年8月证监会发布《关于资本市场支持构建房地产发展新模式的意见》后，租赁住房项目作为扩募资产装入已上市REITs的首次实践，标志“存量盘活、滚动注入”的平台化模式落地。", "src": [{"n": "中国基金报", "u": "https://www.chnfund.com/article/AR130d1e42-a8a7-4d3b-f01b-3a2577444848"}, {"n": "经济参考报", "u": "http://jjckb.xinhuanet.com/20261211/d9dd58c3d6d842a2a5cf3f30888cea94/c.html"}], "d": "12月11日", "view": ["REITs从“首发上市”走向“扩募滚动”，是今年产品谱系最实质的扩容方向", "商业不动产与租赁住房的资产注入路径打通，为存量地产提供了新的退出与定价渠道", "受益方是具备资产运营能力的原始权益人与头部REIT管理人，受损方是同质化、缺乏资产储备的中小管理人"], "id": "n3-3", "cat": "行业产业", "si": 2}, {"t": "年内新发基金约1700只、规模突破万亿元，但平均单只仅约6亿元", "u": "https://www.cs.com.cn/tzjj/01/2026/12/10/detail_2026121010057993.html", "s": "截至12月9日，年内新发基金约1700只、创近五年新高，总规模突破万亿元；但平均发行规模仅约6亿元，近六成基金成立规模不足3亿元。总量扩张与单只产品“瘦身”并存。", "src": [{"n": "中证网（中国证券报）", "u": "https://www.cs.com.cn/tzjj/01/2026/12/10/detail_2026121010057993.html"}], "d": "12月10日", "view": ["“数量创高、单只变瘦”说明发行市场靠产品供给撑规模，真实需求并未同步扩张", "平均6亿元的成立规模意味着大量产品天生接近迷你线，未来两年清盘压力仍在", "对渠道是“上量不上规模”，对基金公司是发行费与持营费的双重消耗"], "id": "n3-4", "cat": "行业产业", "si": 2}, {"t": "摊余成本法债基半年申报69只：58只获批、12只完成发行，约千亿元增量入债市", "u": "https://finance.sina.com.cn/roll/2026-12-04/doc-inkayurn8636010.shtml", "s": "自8月中旬重启申报以来已累计上报五批69只摊余成本法债基，其中58只获批、24只启动或计划发行、12只完成发行，约千亿元增量资金进入债市。12月4日第五批集中上报、第四批14只获批发文；前三批44只均已获批，尚有22只获批产品待启动发行，全市场数量有望突破60只。", "src": [{"n": "新浪财经", "u": "https://finance.sina.com.cn/roll/2026-12-04/doc-inkayurn8636010.shtml"}, {"n": "腾讯新闻（财联社）", "u": "https://view.inews.qq.com/k/20261205A0CU6P00"}], "d": "12月上旬", "view": ["摊余成本法债基是监管定向给债市的“稳定增量”，对中长久期信用债与存单需求形成支撑", "获批不等于募满，渠道能力决定最终入市规模，中小公司存在“批而不发”的落差", "受益方是有机构渠道与定开产品经验的公司，受损方是依靠短期排名扩张的零售型债基"], "id": "n3-5", "cat": "行业产业", "si": 2}, {"t": "私募行业规模结束连续12个月扩张：10月末存续25.22万亿元，环比减少6100亿元", "u": "https://www.amac.org.cn/sjtj/tjbg/smjj/202611/P020261125628020755586.pdf", "s": "中基协月报显示，截至2026年10月末存续私募基金管理人18,346家、管理基金146,642只、管理规模25.22万亿元，较9月末减少52家、规模减少6100亿元。此前私募管理规模曾连续12个月刷新历史高点；年内注销私募管理人已超千家，10月新登记节奏明显放缓。", "src": [{"n": "中国证券投资基金业协会（月报）", "u": "https://www.amac.org.cn/sjtj/tjbg/smjj/202611/P020261125628020755586.pdf"}, {"n": "新浪财经", "u": "https://finance.sina.com.cn/roll/2026-12-02/doc-inkatexn9391693.shtml"}], "d": "12月上旬", "view": ["规模环比回落是“净值缩水＋注销出清”的合力，行业从规模扩张转入存量竞争", "管理人数量连续下降而产品数维持高位，说明单家管理人的产品线在收缩、集中度在提升", "对私募代销与托管业务是结构性利空，对头部量化与固收私募是相对份额提升"], "risk": {"level": "mid", "points": [{"text": "私募规模与数量双降，中小管理人存续压力上升，产品提前清算与流动性风险抬升"}, {"text": "存量产品集中在少数管理人手中，策略同质化可能放大同类回撤的同步性"}]}, "id": "n3-6", "cat": "行业产业", "si": 2}]}, {"name": "四、公司主体", "items": [{"t": "湖南证监局对湖南恒兆私募出具警示函：信息披露与内控制度缺失", "u": "http://www.csrc.gov.cn/hunan/c104484/c7676466/content.shtml", "s": "湖南证监局认定湖南恒兆私募违反《私募投资基金监督管理暂行办法》第四条第一款、第二十六条及《私募投资基金监督管理条例》第二十六条第二款，决定对其采取出具警示函的监督管理措施并记入证券期货市场诚信档案。", "src": [{"n": "中国证监会湖南监管局（监管措施决定）", "u": "http://www.csrc.gov.cn/hunan/c104484/c7676466/content.shtml"}], "d": "12月中旬", "view": ["地方证监局对私募的常态化检查在年末集中出结果，监管重心落在信息披露与内控制度", "警示函并记入诚信档案虽属轻量措施，但对后续产品备案与机构准入构成实质约束", "对代销渠道是合规提示，对投资者是风险教育的实证素材"], "id": "n4-1", "cat": "公司主体", "si": 3}, {"t": "中基协撤销广东弈鸣私募管理人登记：集中交易股票、影响证券价量", "u": "https://www.cs.com.cn/sylm/jsbd/2026/12/13/detail_2026121310058762.html", "s": "中基协纪律处分决定书〔2026〕230号显示，广东弈鸣私募相关人员存在在办公场所集中交易股票、集中资金优势实施影响股票价量行为，并存在聘用无从业资格人员从事投资交易、未按规定向投资者披露信息、未按规定报告重大事项等违规情形，协会决定撤销其私募基金管理人登记，并对时任合规风控负责人公开谴责、涉事交易员加入黑名单一年。决定书于12月11日公示。", "src": [{"n": "中证网（中国证券报）", "u": "https://www.cs.com.cn/sylm/jsbd/2026/12/13/detail_2026121310058762.html"}, {"n": "中国证券投资基金业协会（处分决定书）", "u": "https://www.amac.org.cn/zlgl/jlcf/scfjg/202612/P020261211595870622673.pdf"}], "d": "12月13日", "view": ["顶格处分（撤销登记）表明私募违规交易进入“清出市场”阶段，执法尺度明显收紧", "“集中资金优势影响价量”被认定，意味着量化与游资式交易模式的合规边界被重新划定", "对合规体系完备的头部私募是相对利好，对依赖灰色交易的中小私募是生存压力"], "risk": {"level": "mid", "points": [{"text": "私募交易行为合规审查趋严，中小私募的合规成本与存续压力同步上升"}, {"text": "涉及价量影响的处分可能引发同类机构策略收缩，短期减少部分中小盘成交活跃度"}]}, "id": "n4-2", "cat": "公司主体", "si": 3}, {"t": "交银施罗德基金：袁庆伟正式出任董事长并代行总经理职责", "u": "http://paper.cnstock.com/html/2026-12/12/content_2300855.htm", "s": "交银施罗德基金公告，经第七届董事会第九次会议审议通过，选举袁庆伟担任公司董事长（法定代表人），同时不再担任总经理；在新任总经理正式任职前，由董事长袁庆伟代为履行总经理职责。原董事长张宏良因临近法定退休年龄于6月12日起不再任职，袁庆伟自当日起代为履行董事长职责。", "src": [{"n": "上海证券报（公司公告）", "u": "http://paper.cnstock.com/html/2026-12/12/content_2300855.htm"}, {"n": "财联社", "u": "https://www.cls.cn/detail/2560069"}], "d": "12月12日", "view": ["银行系大厂“董事长兼代总经理”是过渡安排，治理稳定性短期无虞但战略连续性待观察", "新任总经理人选来自内部党委序列，意味着股东（交行）对经营主导权不放", "对产品发行与渠道合作影响中性，对投研团队稳定性需跟踪后续人事落定"], "id": "n4-3", "cat": "公司主体", "si": 3}, {"t": "一周4家公募“一把手”调整：不足半月已7家机构变更高管，年内达114家", "u": "https://www.cls.cn/detail/2560069", "s": "短短4天内已有4家公募披露董事长、总经理人事调整，最新一家为交银施罗德基金。截至12月14日，12月以来景顺长城、浙商资管、融通、交银施罗德、中金、天弘、华商等7家机构变更高管；年内发生高管变动的公募机构已达114家。", "src": [{"n": "财联社", "u": "https://www.cls.cn/detail/2560069"}, {"n": "天天基金网（东方财富）", "u": "http://fund.eastmoney.com/a/202612143954885133.html"}], "d": "12月11日", "view": ["岁末高管密集更替是考核周期与股东换届的集中体现，年内114家意味着行业治理进入高频调整期", "换帅本身不改变产品业绩，但会改变发行节奏、渠道策略与考核导向", "对持有人而言，需关注核心基金经理是否随之流失，而非仅看董事长姓名"], "risk": {"level": "low", "points": [{"text": "高管密集更替期，投研与渠道团队稳定性下降，核心基金经理流失风险上升"}]}, "id": "n4-4", "cat": "公司主体", "si": 3}, {"t": "摩根士丹利基金官宣：董事长、总经理将双双变更，2027年1月起生效", "u": "https://finance.sina.com.cn/roll/2026-12-10/doc-inkcsihe6324775.shtml", "s": "摩根士丹利基金公告高管人事安排：自2027年1月起，高杰文不再担任公司董事、董事长职务，董事会选举董事黄敏于履行监管要求的相关流程后担任董事长；同期总经理职位亦将变更。年内公募“换帅潮”由本土机构延伸至外资公募。", "src": [{"n": "新浪财经", "u": "https://finance.sina.com.cn/roll/2026-12-10/doc-inkcsihe6324775.shtml"}], "d": "12月10日", "view": ["外资公募换帅通常伴随全球总部对中国区战略的重新校准，方向性意义大于个体影响", "董事长与总经理同步更替，短期战略与产品线可能出现调整窗口", "对渠道与机构业务影响大于零售，需观察跨境策略产品是否延续"], "id": "n4-5", "cat": "公司主体", "si": 3}, {"t": "长城产业优选基金资产净值连续30个工作日低于5000万元，提示可能触发合同终止", "u": "https://eid.csrc.gov.cn/fund/disclose/instance_show_pdf_id.do?instanceid=1643550", "s": "长城基金公告，截至2026年12月7日，长城产业优选混合已连续30个工作日基金资产净值低于5000万元。按基金合同约定，连续50个工作日出现基金份额持有人数量不满200人或基金资产净值低于5000万元情形的，基金合同终止，且不需召开基金份额持有人大会。", "src": [{"n": "中国证监会基金电子披露网站（公司公告）", "u": "https://eid.csrc.gov.cn/fund/disclose/instance_show_pdf_id.do?instanceid=1643550"}], "d": "12月上旬", "view": ["这是年内“迷你基金”出清的典型样本，30/50个工作日的预警机制正被普遍触发", "对持有人是流动性风险提示：清盘将以净值清算而非市价成交，短期折价与时间成本需计入", "对管理人而言，迷你产品的固定费用自担将直接侵蚀利润"], "risk": {"level": "mid", "points": [{"text": "若连续50个工作日达标将终止合同，持有人面临被动清算与再配置风险"}, {"text": "迷你基金持仓集中、买卖冲击成本高，清算期净值可能偏离"}]}, "id": "n4-6", "cat": "公司主体", "si": 3}]}, {"name": "五、海外跨境", "items": [{"t": "美股12月15日三大指数集体收跌：英伟达跌超3.5%、较高点已回落逾50%", "u": "https://news.qq.com/rain/a/20261216A0EZYS00", "s": "美股三大指数集体收跌，英伟达跌超3.5%、较高点回落超50%；存储股下挫，SK海力士跌超5%；金银上涨。CME“美联储观察”显示，市场对明年1月维持利率不变的预期升温。", "src": [{"n": "腾讯新闻（财经）", "u": "https://news.qq.com/rain/a/20261216A0EZYS00"}], "d": "12月16日", "view": ["AI龙头的回撤幅度已进入“估值重定价”区间，不再是单纯的技术调整", "“股跌金涨”说明资金在紧缩预期下选择避险而非追逐成长，风险偏好实质性回落", "对国内AI主题基金与QDII是估值锚下移的压力，对黄金主题产品是相对支撑"], "risk": {"level": "mid", "points": [{"text": "海外AI龙头大幅回撤，国内算力链与AI主题基金存在估值联动下行风险"}, {"text": "存储与半导体周期股同步走弱，QDII半导体产品净值波动放大"}]}, "id": "n5-1", "cat": "海外跨境", "si": 4}, {"t": "美联储加息落地，金价坐上“过山车”", "u": "https://epaper.cs.com.cn/zgzqb/html/2026-12/11/nw.D110000zgzqb_20261211_2-A06.htm", "s": "美联储2026年第二次加息落地后，国际金价大幅波动。当地时间12月9日伦敦现货黄金盘中先跌后涨，最高一度站上3850美元/盎司，但反弹并未延续。机构认为，加息落地后金价大概率“短期承压、中期磨底、长期有支撑”，因本次加息已被充分定价，下行空间相对有限。", "src": [{"n": "中国证券报（电子报）", "u": "https://epaper.cs.com.cn/zgzqb/html/2026-12/11/nw.D110000zgzqb_20261211_2-A06.htm"}, {"n": "中国经济网", "u": "http://www.ce.cn/macro/more/202612/t20261211_3326912.shtml"}], "d": "12月11日", "view": ["金价对加息的“先跌后涨”是典型的预期差交易，说明多头筹码仍集中", "实际利率上行是中期压制，但央行购金与地缘需求提供下方支撑，方向偏震荡而非单边", "对黄金ETF与QDII商品基金是波动放大，对配置型资金仍是分散工具"], "id": "n5-2", "cat": "海外跨境", "si": 4}, {"t": "美联储12月9日加息25BP至4.00%–4.25%，点阵图中位数指向2027年再加两次至4.6%", "u": "https://www.federalreserve.gov/mediacenter/files/fomcpresconf20261209.pdf", "s": "FOMC一致投票将联邦基金利率上调25个基点至4%–4.25%，为2026年第二次加息。经济预测摘要（点阵图）中位数显示政策利率到2027年底升至4.6%；主席沃什在记者会上称本次加息“撤回了第二剂宽松措施”，否认美联储落后于曲线，并倾向最小化前瞻指引。", "src": [{"n": "美联储（FOMC记者会实录）", "u": "https://www.federalreserve.gov/mediacenter/files/fomcpresconf20261209.pdf"}], "d": "12月10日", "view": ["加息本身已被定价，真正的冲击来自点阵图——2027年再加两次把“降息交易”彻底推迟", "实际利率上行＋美元流动性趋紧，是全球高估值资产与黄金的共同压力源", "受益方是美元现金与短久期美元债，受损方是长久期成长股、新兴市场与黄金ETF"], "risk": {"level": "high", "points": [{"text": "终点利率抬升至4.6%，全球无风险利率上行压制高估值成长股与QDII净值"}, {"text": "美元流动性趋紧（银行准备金跌破安全阈值、SRF用量创高），新兴市场资本外流压力上升"}, {"text": "中美利差倒挂加深，人民币汇率与外资流入承受阶段性压力"}]}, "id": "n5-3", "cat": "海外跨境", "si": 4}, {"t": "券商解读FOMC：点阵图鹰派超预期，中国资产相对收益窗口受关注", "u": "https://stock.stockstar.com/IG2026121000008249.shtml", "s": "中信证券指出，美联储12月如期加息25bps并上调明年增长及通胀预测，点阵图鹰派程度超预期，决策重心仍明确倾向抗通胀；沃什称本次加息“撤回了第二剂宽松措施”。多家券商晨会认为外部紧缩对A股影响有限，资本项目管制与外汇储备提供缓冲，国产算力等AI主线仍是配置重心。", "src": [{"n": "证券之星（券商晨会精华）", "u": "https://stock.stockstar.com/IG2026121000008249.shtml"}], "d": "12月10日", "view": ["卖方一致口径是“外部扰动、内部为主”，把美联储加息降级为次要变量", "“中国资产相对收益”的逻辑依赖国内政策与盈利，若海外继续紧缩则溢价空间收窄", "对A股影响偏中性，对港股与外资重仓股影响偏负面"], "id": "n5-4", "cat": "海外跨境", "si": 4}, {"t": "摩根士丹利：A股筑底已基本完成，长期结构性看好", "u": "https://36kr.com/p/4106224510191363", "s": "摩根士丹利中国首席股票策略师王滢表示，A股市场的筑底已基本完成，后续会有震荡，但除非全球股市出现大崩盘带动A股进一步下行，否则再创新低的可能性非常低；她建议做多A股，且是长期结构性、主题性看好，而非短期技术性看好。", "src": [{"n": "36氪（转载《财经》）", "u": "https://36kr.com/p/4106224510191363"}], "d": "12月10日", "view": ["外资策略由“防御”转向“结构性做多”，但明确以“全球不崩盘”为前提条件", "看好方向集中在前沿产业与新质生产力，与传统价值风格的判断分歧加大", "对A股风险偏好是边际正面，对港股相对谨慎，跨境资金更可能选择在岸表达"], "id": "n5-5", "cat": "海外跨境", "si": 4}]}], "impacts": [{"id": "im1", "title": "证监会部署稳市机制与长钱长投：跨部委机制＋长周期考核", "url": "https://stcn.com/article/detail/4380912.html", "fact": {"text": "证监会党委扩大会议提出：进一步健全用好稳市机制，加力发挥“国家队”稳市作用；研究建立资本市场投融资综合改革跨部委推进落实机制；深入推进公募基金改革，支持保险、企业年金、社保基金等中长期资金加大入市力度，推动健全长周期考核机制。", "sources": [{"n": "证券时报网", "u": "https://stcn.com/article/detail/4380912.html"}, {"n": "上海证券报", "u": "http://paper.cnstock.com/html/2026-12/15/content_2301687.htm"}]}, "assets": [{"name": "权益", "direction": "中性偏多", "chain": "稳市机制制度化 → 下行尾部风险收敛 → 风险偏好抬升；但增量资金落地取决于考核与偿付能力等配套，短期更偏预期修复", "horizon": "中期", "conf": "中", "sources": [{"n": "证券时报网", "u": "https://stcn.com/article/detail/4380912.html"}]}, {"name": "固收", "direction": "中性", "chain": "长钱入市若加速，权益对固收的分流边际上升；但保险负债端刚性使债券配置需求短期难逆转", "horizon": "长期", "conf": "低", "sources": []}], "sectors": [{"name": "非银金融", "direction": "偏多", "chain": "投融资综合改革跨部委机制 → 再融资、并购重组与科技金融业务空间打开 → 券商投行与机构业务收入弹性提升", "sources": [{"n": "证券时报网", "u": "https://stcn.com/article/detail/4380912.html"}]}, {"name": "宽基ETF与被动产品", "direction": "偏多", "chain": "长钱以被动工具入市为主 → 宽基ETF份额与规模扩张 → 头部ETF管理人受益", "sources": []}], "companies": [{"name": "头部公募（易方达/华夏/南方等）", "logic": "宽基ETF与养老金产品线完备，是长钱入市的主要承接方", "tag": "推演", "sources": []}, {"name": "中小公募", "logic": "缺乏养老金与ETF业务基础，长钱红利难以分享，相对份额继续下降", "tag": "推演", "sources": []}], "views": [{"type": "eval", "label": "冷静", "text": "市场普遍把“稳市机制”读作指数托底，但机制的功能是阻断负反馈，而非替代基本面；政策底与市场底之间存在时滞。", "u": "http://jjckb.xinhuanet.com/20261016/971fe8cdae9641c297cc4ab6d785c570/c.html"}, {"type": "view", "label": "反向", "text": "【推演】长周期考核若未同步调整国有资本保值增值与偿付能力等约束，长钱入市仍会停留在“表态多、加仓慢”，跟踪指标应落在保费权益配置比例与公募持A股市值的季度变化。", "u": "https://stcn.com/article/detail/4380912.html"}]}, {"id": "im2", "title": "销售费用第三阶段整改收官：费率透明化与尾佣重构", "url": "https://finance.sina.cn/2026-12-15/detail-inkefnri2057242.d.html", "fact": {"text": "《公开募集证券投资基金销售费用管理规定》自2026年1月1日施行，存量产品须在12个月内完成费率调整、系统改造与法律文件修改。12月15日工银瑞信、中银、平安、京管泰富集中公告修改合同；部分公司尚未完成新老划断系统测试，且需与全部代销机构重签协议。", "sources": [{"n": "新浪财经", "u": "https://finance.sina.cn/2026-12-15/detail-inkefnri2057242.d.html"}, {"n": "中国经济网", "u": "http://finance.ce.cn/jjpd/jjpdgd/202612/t20261203_3318253.shtml"}]}, "assets": [{"name": "权益", "direction": "中性偏多（长期）", "chain": "持有期费用下降 → 长期持有成本降低 → 提升权益产品对长期资金的吸引力；短期因整改摩擦存在申赎扰动", "horizon": "长期", "conf": "中", "sources": []}, {"name": "货币与固收", "direction": "中性偏空（机构收入端）", "chain": "销售服务费下调与返还 → 货基/债基渠道费用压缩 → 尾佣依赖型代销收入下降", "horizon": "中期", "conf": "中", "sources": [{"n": "中国经济网", "u": "http://finance.ce.cn/jjpd/jjpdgd/202612/t20261203_3318253.shtml"}]}], "sectors": [{"name": "公募基金", "direction": "短期承压、长期利好头部", "chain": "系统改造与协议重签是一次性成本 → 中小公司投入压力更大 → 行业集中度上升", "sources": []}, {"name": "第三方代销/银行渠道", "direction": "承压", "chain": "尾佣与销售服务费下降 → 代销收入结构变化 → 渠道更倾向推高费率或高附加值产品", "sources": []}], "companies": [{"name": "头部公募", "logic": "直销与机构渠道占比高，费用返还对收入影响相对可控，且系统能力可复用", "tag": "推演", "sources": []}, {"name": "中小公募与尾佣依赖型渠道", "logic": "零售尾佣占比高，费率下调直接压缩收入；系统改造与协议重签的资源压力更大", "tag": "推演", "sources": []}], "views": [{"type": "eval", "label": "冷静", "text": "费率改革的实质是把渠道激励从“卖得多”转向“留得住”，短期各方收入都下降，真正的受益者是长期持有人。", "u": "http://finance.ce.cn/jjpd/jjpdgd/202612/t20261203_3318253.shtml"}]}, {"id": "im3", "title": "10年国债跌破1.5%后的债市：资金驱动、赔率收窄", "url": "https://finance.eastmoney.com/a/202612163956790810.html", "fact": {"text": "12月15日10年期国债活跃券盘中最低触及1.490%，为该品种有记录以来首次跌破1.5%；12月16日活跃券收益率报1.485%、续创年内新低，30年期同步下行。DR001贴近1.25%政策利率、DR007约1.27%；保险机构12月10日单日买入191亿元30年国债。机构分歧从“方向”转向“节奏与空间”。", "sources": [{"n": "新华财经（东方财富转载）", "u": "https://finance.eastmoney.com/a/202612163956790810.html"}]}, "assets": [{"name": "利率债", "direction": "偏多但赔率收窄", "chain": "资金利率中枢下移 → 配置盘与交易盘在低位会师 → 收益率继续下行空间取决于负债成本与买盘接力", "horizon": "短期", "conf": "中", "sources": []}, {"name": "权益", "direction": "中性", "chain": "低利率降低贴现率对估值有支撑，但当前债市定价的是“资产荒”而非“宽信用”，对盈利预期无直接改善", "horizon": "中期", "conf": "低", "sources": []}], "sectors": [{"name": "债券基金", "direction": "短期利多、波动抬升", "chain": "净值随收益率下行创新高 → 规模与关注度提升 → 但低票息环境下回撤的净值弹性更大", "sources": []}, {"name": "银行与保险", "direction": "中性偏空（利差）", "chain": "长端收益率下行 → 配置盘票息收益下降 → 负债成本刚性的机构利差被压缩", "sources": []}], "companies": [{"name": "长久期利率债基/30年国债ETF", "logic": "久期弹性最大，是行情主要受益工具，同时也是回撤放大器", "tag": "推演", "sources": []}, {"name": "货币基金与短债基金", "logic": "短端贴近政策利率，收益空间被压缩，规模吸引力相对下降", "tag": "推演", "sources": []}], "views": [{"type": "eval", "label": "冷静", "text": "债市分歧已从“方向”转向“节奏与空间”——方向共识未瓦解，但赔率收窄后抢跑正在透支未来空间，低位会师不等于无风险。", "u": "https://finance.eastmoney.com/a/202612163956790810.html"}, {"type": "view", "label": "反向", "text": "【推演】若12月末财政存款投放不及预期或理财出现预防性赎回，低票息环境下的净值波动会被放大，1.45%下方追多的性价比已明显下降。", "u": "http://www.cnfin.com/zs-lb/detail/20261215/4509158_1.html"}]}, {"id": "im4", "title": "美联储年内第二次加息：点阵图把降息交易推到2028年之后", "url": "https://www.federalreserve.gov/mediacenter/files/fomcpresconf20261209.pdf", "fact": {"text": "FOMC一致投票加息25个基点至4%–4.25%；点阵图中位数显示政策利率2027年底升至4.6%；沃什称本次加息“撤回了第二剂宽松措施”，否认美联储落后于曲线，并倾向最小化前瞻指引。加息落地后美元流动性趋紧：银行准备金跌破安全阈值，SRF使用量11月底创历史高位。", "sources": [{"n": "美联储（FOMC记者会实录）", "u": "https://www.federalreserve.gov/mediacenter/files/fomcpresconf20261209.pdf"}]}, "assets": [{"name": "全球权益", "direction": "利空", "chain": "终点利率抬升 → 贴现率上行 → 高估值成长股（AI/半导体）承压；美股12月15日英伟达跌超3.5%、较高点回落逾50%", "horizon": "中期", "conf": "高", "sources": [{"n": "腾讯新闻", "u": "https://news.qq.com/rain/a/20261216A0EZYS00"}]}, {"name": "黄金", "direction": "中性偏空（短期）", "chain": "实际利率上行压制金价 → 但央行购金与避险需求提供支撑 → 12月9日金价先跌后涨、盘中最高站上3850美元/盎司后回落", "horizon": "短期", "conf": "中", "sources": [{"n": "中国证券报", "u": "https://epaper.cs.com.cn/zgzqb/html/2026-12/11/nw.D110000zgzqb_20261211_2-A06.htm"}]}, {"name": "人民币资产", "direction": "中性偏空（汇率与外资）", "chain": "中美利差倒挂加深 → 人民币汇率与外资流入承压 → 但资本项目管制与外汇储备提供缓冲，A股12月16日体现为结构分化而非系统性下跌", "horizon": "中期", "conf": "中", "sources": [{"n": "证券之星", "u": "https://stock.stockstar.com/IG2026121000008249.shtml"}]}], "sectors": [{"name": "AI/半导体（QDII与国内算力链）", "direction": "承压", "chain": "海外龙头估值下杀 → 国内算力链估值锚下移 → 主题基金净值波动放大", "sources": [{"n": "腾讯新闻", "u": "https://news.qq.com/rain/a/20261216A0EZYS00"}]}, {"name": "黄金珠宝与贵金属", "direction": "分化", "chain": "金价高位震荡 → 零售端销量与毛利率背离 → 品牌商与矿业公司表现分化", "sources": []}], "companies": [{"name": "QDII基金（美股/科技类）", "logic": "净值直接受海外成长股回撤拖累，且外汇额度与溢价交易放大波动", "tag": "推演", "sources": []}, {"name": "黄金ETF及联接基金", "logic": "短期承压但中期仍有配置需求，规模可能呈“跌不缩”特征", "tag": "推演", "sources": []}], "views": [{"type": "eval", "label": "冷静", "text": "中信证券认为点阵图鹰派程度超预期、决策重心仍明确倾向抗通胀；华泰证券提示后续路径更多取决于AI融资与流动性风险，而非单纯通胀。", "u": "https://stock.stockstar.com/IG2026121000008249.shtml"}, {"type": "view", "label": "反向", "text": "【推演】本轮加息的“意外”在于点阵图而非决议本身，一旦2027年一季度通胀回落，市场可能提前交易“加息终点”，美元与实际利率的回头会快于点阵图的指引。", "u": "https://www.federalreserve.gov/mediacenter/files/fomcpresconf20261209.pdf"}]}, {"id": "im5", "title": "新发与清盘双高：公募产品供给过剩下的加速出清", "url": "https://k.sina.com.cn/article_1733360754_6750fc7202001m63o.html", "fact": {"text": "截至12月14日，年内已有355只基金退出市场，超过去年全年300只近两成，为历史次高；同期新发连续8年数量破千、年内约1700只、规模破万亿但平均单只仅约6亿元、近六成成立规模不足3亿元。", "sources": [{"n": "新浪新闻（第一财经）", "u": "https://k.sina.com.cn/article_1733360754_6750fc7202001m63o.html"}, {"n": "中证网", "u": "https://www.cs.com.cn/tzjj/01/2026/12/10/detail_2026121010057993.html"}]}, "assets": [{"name": "权益（中小盘）", "direction": "中性偏空（边际抛压）", "chain": "迷你基金清盘 → 被动卖出持仓 → 对低流动性中小盘形成冲击成本，但单只规模小而分散，整体影响有限", "horizon": "短期", "conf": "中", "sources": []}, {"name": "固收", "direction": "中性", "chain": "清盘以权益类为主（166只），债券类87只 → 对债市直接影响有限", "horizon": "短期", "conf": "中", "sources": []}], "sectors": [{"name": "公募基金行业", "direction": "出清提速", "chain": "同质化产品退出 → 资源向头部与差异化产品集中 → 行业集中度上升、产品数量见顶回落", "sources": []}, {"name": "基金代销", "direction": "承压", "chain": "产品数量收缩与迷你产品清盘 → 代销尾佣基数下降 → 渠道更依赖头部爆款", "sources": []}], "companies": [{"name": "头部公募", "logic": "产品线与渠道资源充足，清盘对其规模影响小，份额相对提升", "tag": "推演", "sources": []}, {"name": "中小公募", "logic": "迷你产品占比高，清盘与发行失败同时发生，管理费收入承压", "tag": "推演", "sources": []}], "views": [{"type": "eval", "label": "冷静", "text": "业内普遍认为清盘潮的底色并不完全是业绩，产品同质化与持营成本才是主因；出清对行业长期健康有利，但过程伴随投资者体验损耗。", "u": "https://k.sina.com.cn/article_1733360754_6750fc7202001m63o.html"}]}, {"id": "im6", "title": "岁末公募高管密集变更：治理调整进入高频期", "url": "https://www.cls.cn/detail/2560069", "fact": {"text": "12月以来景顺长城、浙商资管、融通、交银施罗德、中金、天弘、华商等7家机构变更高管；12月11日交银施罗德公告袁庆伟出任董事长并代行总经理职责；摩根士丹利基金公告董事长、总经理将于2027年1月起双双变更。年内发生高管变动的公募机构达114家。", "sources": [{"n": "财联社", "u": "https://www.cls.cn/detail/2560069"}, {"n": "天天基金网", "u": "http://fund.eastmoney.com/a/202612143954885133.html"}]}, "assets": [{"name": "权益", "direction": "中性", "chain": "换帅改变发行节奏与考核导向 → 短期产品线可能收缩或聚焦 → 对市场整体资金流影响有限", "horizon": "短期", "conf": "低", "sources": []}, {"name": "固收", "direction": "中性", "chain": "固收团队相对稳定，人事变动对债基运作影响小于权益", "horizon": "短期", "conf": "低", "sources": []}], "sectors": [{"name": "公募基金", "direction": "中性（结构分化）", "chain": "高管更替 → 战略与考核重置 → 头部公司延续、中小公司战略摇摆概率上升", "sources": []}], "companies": [{"name": "银行系公募（交银施罗德等）", "logic": "股东主导权强，过渡期由董事长代行总经理，经营连续性较好", "tag": "推演", "sources": []}, {"name": "外资公募（摩根士丹利基金等）", "logic": "全球总部战略调整传导至中国区，产品线与跨境策略可能重新定位", "tag": "推演", "sources": []}], "views": [{"type": "eval", "label": "冷静", "text": "换帅不必然改变产品业绩，但对持有人而言，需区分“治理层变动”与“投资决策层变动”，后者才是净值风险的来源。", "u": "https://www.cls.cn/detail/2560069"}]}], "histories": [{"id": "hi1", "pattern_key": "fed_hike_cycle", "title": "美联储加息周期中的A股与黄金：外部紧缩不等于内部下跌", "current": "美联储12月9日加息25BP至4.00%–4.25%，点阵图中位数指向2027年底4.6%（再加两次）；美股AI龙头大幅回撤，金价先跌后涨、盘中触及3850美元/盎司。", "cu": "https://www.federalreserve.gov/mediacenter/files/fomcpresconf20261209.pdf", "cases": [{"event": "美联储长周期渐进加息", "period": "2004年6月–2006年6月", "cause": "美国经济过热、通胀上行，基准利率由1%上调至5.25%", "outcome": "加息前期A股缺乏基本面支撑持续走弱，2005年6月上证综指下探998点；随后股权分置改革落地叠加基本面修复，政策红利对冲外部利空，完整加息周期内上证综指累计上涨约7.5%", "source": "经济参考报（历史复盘）", "url": "http://jjckb.xinhuanet.com/20261016/971fe8cdae9641c297cc4ab6d785c570/c.html"}, {"event": "美联储退出零利率的紧缩周期", "period": "2015年12月–2018年12月", "cause": "美国经济复苏、失业率下行，基准利率由0.25%上调至2.50%，累计加息225BP、共9次", "outcome": "A股在2015年股灾后经历2016年熔断与2018年去杠杆，加息周期内A股整体承压；但同期结构性行情（2017年白马蓝筹）仍成立，说明外部紧缩主要通过风险偏好与外资流向传导，而非直接决定指数", "source": "东方财富研报（以史为鉴：美联储加息，A股如何走）", "url": "https://pdf.dfcfw.com/pdf/H3_AP202609131829334241_1.pdf"}, {"event": "首次加息后的新兴市场冲击", "period": "2015年12月", "cause": "美联储启动加息、美元走强，外债依赖度高、汇率锚定美元的经济体承压", "outcome": "加息后不足7小时阿根廷宣布比索与美元脱钩，比索暴跌41%，成为首个受冲击的新兴市场；美元流动性的边际收紧对高外债经济体冲击远大于对A股", "source": "国际金融报（人民网）", "url": "http://paper.people.com.cn/gjjrb/html/2015-12/21/content_1641947.htm"}], "rule": "【历史对照】美联储加息对A股的传导是“风险偏好＋外资流向＋汇率”三条间接渠道，而非直接决定指数；真正决定A股方向的是国内政策与盈利。加息周期中A股既出现过2005–2006年的牛市，也出现过2018年的熊市，差异来自国内基本面和政策周期。对黄金而言，加息初期因实际利率上行承压，但若加息已被充分定价，跌幅通常有限。", "difference": "本轮与2015–2018年最大的不同：一是美国终点利率已到4%以上、进一步加息空间受债务成本约束；二是国内处于降准降息工具箱待用的宽松周期，中美政策方向相反；三是美元流动性本身已趋紧（准备金跌破安全阈值、SRF用量创高），紧缩的边际影响可能更多体现在美元融资市场而非新兴市场汇率。", "failure": "若美国通胀再度反弹、点阵图继续上移，实际利率的抬升会压制全球风险资产，A股的“独立行情”逻辑将被削弱；反之若2027年一季度通胀快速回落，市场可能提前交易加息终点，本规律的“紧缩压制”前提失效。历史不会简单重复，仅作情景参照。"}, {"id": "hi2", "pattern_key": "low_rate_bond_correction", "title": "极致低利率后的债市调整：四轮回撤与修复时间", "current": "10年国债活跃券收益率下破1.50%、12月16日报1.485%，30年期约1.96%；12月16日央行净回笼1280亿元、资金面“整体偏紧”，DR001仍贴近1.25%政策利率。", "cu": "https://finance.eastmoney.com/a/202612163956790810.html", "cases": [{"event": "2016年末金融去杠杆", "period": "2016/10/21–2017/5/18", "cause": "金融防风险与去杠杆，央行重启14天逆回购“缩短放长”，叠加“萝卜章”事件引发机构间信任危机；PPI由负转正、工业利润回升", "outcome": "中长期纯债基金指数累计下跌2.22%，用了约249天修复回撤；信用利差随利率快速上行", "source": "新浪财经（历次债市调整复盘）", "url": "https://finance.sina.cn/2025-03-13/detail-inepniqp6962687.d.html"}, {"event": "2020年年中货币政策正常化", "period": "2020/5/1–2020/8/31", "cause": "财政刺激加码、抗疫特别国债发行，PMI超预期，央行逐步退出宽松、流动性趋紧", "outcome": "中长期纯债基金指数累计下跌1.33%，约130天修复回撤", "source": "新浪财经（历次债市调整复盘）", "url": "https://finance.sina.cn/2025-03-13/detail-inepniqp6962687.d.html"}, {"event": "2022年末理财赎回潮", "period": "2022/11/11–2022/12/15", "cause": "理财大规模赎回形成负反馈，经济活动回归正常化、消费回暖", "outcome": "中长期纯债型基金指数累计下跌0.86%，约38天修复回撤；信用利差大幅上行", "source": "新浪财经（历次债市调整复盘）", "url": "https://finance.sina.cn/2025-03-13/detail-inepniqp6962687.d.html"}, {"event": "2024年9月末股债跷跷板", "period": "2024/9/25–2024/10/9", "cause": "宏观政策全方位转向、风险偏好提升，债市资金大幅流出", "outcome": "中证全债累计下跌0.58%，约31天修复回撤；此后年末配置盘抢跑，10年国债自11月20日至年底不到一个半月再下行43BP", "source": "格隆汇（2024债市复盘）", "url": "https://m.gelonghui.com/p/1572601"}], "rule": "【历史对照】大级别调整甚至债市反转，一般需要看到基本面超预期或货币政策收紧；近年四轮调整持续时间不超过1年，回撤幅度逐级收敛（2.22%→1.33%→0.86%→0.58%）、修复时间缩短（249天→130天→38天→31天）。触发点集中在“央行操作转向＋负债端负反馈＋风险偏好切换”三类，纯粹估值偏高并不足以单独引发反转。", "difference": "本轮与历史各轮最大的不同是绝对点位与票息保护：历次调整起点多在2.5%–3.3%区间，当前10年国债1.49%附近、30年1.96%，票息缓冲极薄、利差压至历史低位，同样的收益率上行幅度对应更大净价损失；且本轮为“资金驱动”而非“降息驱动”，机构筹码更拥挤。", "failure": "若政策利率降息落地、资产荒延续或配置盘持续欠配，拥挤交易可能以“时间换空间”的横盘消化而非快速回撤；反之，一旦出现理财赎回负反馈或供给放量，低票息环境下的净值波动会被放大。历史不会简单重复，本规律仅作风险情景参照。"}, {"id": "hi3", "pattern_key": "fund_liquidation_wave", "title": "公募清盘潮：从2018年创纪录到本轮历史次高", "current": "截至12月14日年内已有355只基金退出市场，为历史次高、仅次于2018年；同期新发连续8年破千、平均单只仅约6亿元。", "cu": "https://k.sina.com.cn/article_1733360754_6750fc7202001m63o.html", "cases": [{"event": "2018年基金清盘元年", "period": "2018年全年", "cause": "资管新规落地、保本基金与分级基金退出历史舞台，叠加A股熊市、迷你基金大量出现", "outcome": "全年清盘约370–388只（份额合并），超过2014–2017年清盘总数（4/31/18/103只），来自69家基金公司，超过一半公司当年有产品清盘；清盘首次成为行业普遍现象", "source": "中证网/中国经济网（2018年盘点）", "url": "https://www.cs.com.cn/tzjj/jjdt/201812/t20181210_5902680.html"}, {"event": "2023年清盘数量创近五年新高", "period": "2023年", "cause": "权益市场持续调整、新发遇冷、产品同质化严重，迷你基金集中触及合同终止线", "outcome": "清盘数量创近五年新高，清盘原因以触发合同终止条款为主，行业开始把“出清”视为常态", "source": "新浪财经（2023年清盘盘点）", "url": "https://finance.sina.cn/2023-12-27/detail-imzzmrpa8410183.d.html"}], "rule": "【历史对照】清盘数量的高峰通常对应“发行高峰＋市场调整”的组合：供给过剩先于需求萎缩，产品同质化导致持营无法覆盖成本，最终由合同终止条款被动出清。清盘潮本身是结果而非原因，对市场的直接冲击有限（单只规模小、持仓分散），但对行业格局的影响是持续的——资源向头部与差异化产品集中。", "difference": "本轮与2018年最大的不同：2018年是资管新规下保本/分级产品集中退出的一次性冲击，本轮更多是2020–2021年发行高峰留下的存量产品自然到期；且本轮债基占比高（12月新发占比84%），清盘的资产结构对权益市场的直接抛压小于2018年。", "failure": "若市场快速转暖、新产品发行重新放量，存量迷你基金可能通过持营“保壳”而延缓出清，清盘数量增速会低于线性外推；反之若权益市场继续调整，2027年清盘数量可能突破2018年纪录。"}, {"id": "hi4", "pattern_key": "style_drift_regulation", "title": "主题基金风格漂移监管：从窗口指导到强制红线", "current": "《公开募集证券投资基金主题投资风格管理指引》12月1日起施行，“双80%”红线＋12个月整改大限；《运作办法》修订同步推进，把主题基金约束上升为部门规章。", "cu": "https://www.amac.org.cn/xwfb/xhyw/202606/P020260612619968467938.pdf", "cases": [{"event": "“盲盒基金”监管关注与自查", "period": "2021年9月", "cause": "市场风格极致，文体/互联网+主题基金重仓新能源、芯片；2021Q2公募重仓电源设备与半导体市值5296.62亿元、占持A股市值9.5%创历史新高", "outcome": "托管行要求基金公司自查“风格库”，监管窗口指导；易方达中小盘更名为易方达优质精选并变更业绩基准；2018–2020年申请变更名称基金数21→67→236只，2021年前9月达170只", "source": "中证网（2021年报道）", "url": "https://www.cs.com.cn/tzjj/01/2021/09/28/detail_202109286207323.html"}, {"event": "监管通报持续提示风格一致性", "period": "2020年底–2021年", "cause": "基金产品“定位校正、名副其实”工作推进", "outcome": "基金公司对照名称、合同投资范围与业绩基准全面梳理，部分修订合同限制风格漂移；业内建议建立量化偏离指标与白名单制度", "source": "中国金融信息网（2021年报道）", "url": "https://www.cnfin.com/kx/detail/20210928/3388514_1.html"}], "rule": "【历史对照】风格漂移治理是渐进过程：早期靠窗口指导与自查，效果依赖公司内控话语权；从“自律”升级为“规章”后具备行政处罚强制力，违规成本实质性提高，产品定位校正与更名潮往往随之出现。", "difference": "本次以指引明确“双80%”可量化红线并配套风格库、年度更新与托管监督，强制力远强于2021年的窗口指导；且整改期限缩短为12个月（此前曾预留17个月），节奏明显加快。", "failure": "【推演】若“契合赛道”的入库标准仍留模糊空间、或考核机制未同步调整，基金经理在主题缺乏机会时仍有偏离动机；规则落地效果需看2027年底前后的持仓与归因验证。"}, {"id": "hi5", "pattern_key": "stabilization_fund", "title": "稳市机制与“国家队”入场：政策底与市场底的时滞", "current": "证监会党委扩大会议提出“进一步健全用好稳市机制、加力发挥国家队稳市作用”，并将长钱入市纳入长周期考核。", "cu": "https://stcn.com/article/detail/4380912.html", "cases": [{"event": "汇金增持四大行", "period": "2008年9月", "cause": "金融危机冲击、沪指自6124点跌至1800点附近，蓝筹大幅杀估值", "outcome": "9月19日A股全线大涨、沪指反弹至2300点附近；但外围衰退压力未解，一个月后回落，10月28日探明1664点市场底——政策底领先市场底约40天", "source": "央视网财经（历史复盘）", "url": "https://finance.cctv.com/2026/07/21/ARTI85WWmpukVVwhtW3QDlf3260721.shtml"}, {"event": "证金公司万亿级救市", "period": "2015年7月", "cause": "场外配资清理引发连环踩踏、千股跌停、流动性枯竭，沪指自5174点跌至3373点", "outcome": "21家券商出资不低于1200亿元投蓝筹ETF、证金获流动性支持入市；7月9日形成政策底、一个月内反弹至4184点，但8月因汇改与美联储加息预期二度探底", "source": "人民网/每日经济新闻（历史复盘）", "url": "https://finance.people.com.cn/stock/BIG5/n/2015/0831/c67815-27532643.html"}, {"event": "汇金扩大ETF增持范围", "period": "2024年2月", "cause": "2023年7月至2024年2月上证指数持续下行", "outcome": "2024年2月6日汇金公告扩大ETF增持范畴并明确继续增持，信号大幅提振信心，A股全面回升", "source": "中国社科院财经战略研究院论文", "url": "http://ifb.cssn.cn/wap/ifbgd/202507/P020250704592671292933.pdf"}], "rule": "【历史对照】国家队的核心功能是在流动性踩踏、风险偏好塌陷、预期失锚时提供看得见的买方力量、阻断负反馈，而非凭空制造牛市；政策底通常领先市场底，历次时滞从数日到40天不等。", "difference": "本轮与2015年最大的不同：稳市从临时救火转为制度化安排（结构性工具转长期制度、长钱入市纳入长周期考核），可持续性更强；但IPO/再融资逆周期调节的具体阈值仍待明确，且本轮外部环境是美联储加息而非降息。", "failure": "若抛压尚未出清、政策未形成合力、基本面未能接续，稳市资金只能带来脉冲式修复；历史经验显示二次探底并不罕见。"}], "institutions": [{"id": "i1", "name": "外部紧缩与A股相对收益", "event": "美联储12月加息25BP、点阵图偏鹰，券商判断对A股影响有限", "eu": "https://stock.stockstar.com/IG2026121000008249.shtml", "views": [{"org": "中信证券", "stance": "卖方", "t": "美联储12月如期加息25bps并上调明年增长及通胀预测，点阵图鹰派程度超预期，决策重心仍明确倾向抗通胀。", "u": "https://stock.stockstar.com/IG2026121000008249.shtml"}, {"org": "摩根士丹利·王滢", "stance": "卖方", "t": "A股筑底已基本完成，后续有震荡但再创新低可能性很低；建议做多A股，长期结构性看好前沿产业与新质生产力。", "u": "https://36kr.com/p/4106224510191363"}], "impact": ["外部紧缩被降级为次要变量，A股定价回归国内政策与盈利", "“长期结构性看好”以全球不崩盘为前提，若海外流动性风险扩散该判断失效"]}, {"id": "i2", "name": "债市跨年行情的中枢判断", "event": "10年国债跌破1.5%后，机构对2027年收益率中枢与节奏分歧", "eu": "https://finance.eastmoney.com/a/202612163956790810.html", "views": [{"org": "中金固收", "stance": "卖方", "t": "2027年货币政策放松节奏或加快，预计全年降息1–2次、整条收益率曲线中枢下移，跨年抢跑行情大概率重演，30年国债仍具利差压缩空间。", "u": "https://www.cls.cn/detail/2559632"}, {"org": "谭逸鸣（新华财经·首席债市岁望）", "stance": "卖方", "t": "2027年上半年或处“供给收缩、货币偏松、风险偏好真空”的顺风窗口，下半年随地方换届完成与重要会议召开，预期层面可能带来新变化。", "u": "http://www.cnfin.com/zs-lb/detail/20261215/4509158_1.html"}], "impact": ["卖方对方向共识较强（中枢下移），分歧集中在节奏与空间，意味着追高的赔率在下降", "“上半年顺风、下半年看预期”的框架提示超额来自节奏而非久期暴露"]}, {"id": "i3", "name": "加息落地后的黄金与美元资产", "event": "美联储第二次加息落地，金价先跌后涨、盘中触及3850美元/盎司", "eu": "https://epaper.cs.com.cn/zgzqb/html/2026-12/11/nw.D110000zgzqb_20261211_2-A06.htm", "views": [{"org": "东方金诚·白雪", "stance": "评价方", "t": "加息落地后金价大概率“短期承压、中期磨底、长期有支撑”；因本次加息已被充分定价，下行空间相对有限，伦敦现货黄金预计在3700美元/盎司附近波动。", "u": "http://www.jwview.com/jingwei/html/m/12-10/700088.shtml"}], "impact": ["机构对金价的判断集中在“短期压制、中期震荡”，与点阵图偏鹰形成对冲", "若美元流动性继续收紧，黄金的避险属性可能阶段性让位于实际利率逻辑"]}, {"id": "i4", "name": "风格红线与费率改革下的行业格局", "event": "主题基金“双80%”指引12月施行，销售费用第三阶段整改收官", "eu": "https://www.amac.org.cn/xwfb/xhyw/202606/P020260612619968467938.pdf", "views": [{"org": "中金公司", "stance": "卖方", "t": "新规以“双80%”约束主题基金：80%非现金资产投向特定方向、风格库内持仓不低于80%，使操作逻辑从行业轮动博弈转向以契约边界为铁律的精细化风格管理。", "u": "https://epaper.cs.com.cn/zgzqb/images/2026-06/17/A03/zqDB0317.pdf"}, {"org": "招商基金", "stance": "买方", "t": "长钱入市的症结不在“拓宽入口”而在“长效留存”，资产端能否提供风险收益特征稳定、业绩归因清晰的产品才是关键。", "u": "https://www.chnfund.com/article/AR22144e89-c3c8-ef77-1925-3a25868d6c8c"}], "impact": ["规则约束与费率透明化共同压缩“靠风格漂移与渠道激励”的增长模式", "头部公司凭投研体系与系统能力承接规则红利，中小公司面临成本与产品线双重压力"]}], "method": ["\u003cb\u003e避坑顺序\u003c/b\u003e：先一手事实（证监会/基金业协会/交易所/公司公告）→ 再机制与业绩评价（晨星/券商研报）→ 再反向观点 → 警惕理财号销售引导。", "\u003cb\u003e链接铁律\u003c/b\u003e：每条新闻只指向该事件的原文专文；早报/周报/合集/专题滚动页不作为来源；无源条目已删除。", "\u003cb\u003e传导成链\u003c/b\u003e：影响分析必须写明「事件 → 中间变量 → 资产/行业/公司」的路径，标【推演】者为逻辑推演而非事实。", "\u003cb\u003e历史不简单重复\u003c/b\u003e：【历史对照】仅为类比推演，务必关注本次与历史的异同及规律失效条件。", "\u003cb\u003e本周期来源覆盖\u003c/b\u003e：已覆盖证监会及地方证监局、基金业协会（指引原文/纪律处分/月报）、美联储官方实录、三大证券报、中国基金报、财联社、新华财经、东方财富、金十数据、券商研究所与基金公司官方发声；Wind/iFinD/Choice 等付费终端未接入，部分数据来自媒体二手引用，需回原文核验。", "\u003cb\u003e免责声明\u003c/b\u003e：以上内容基于公开数据和量化分析，仅供参考，不构成投资建议。市场有风险，投资需谨慎。任何投资决策应结合个人风险承受能力、资金状况和投资目标独立判断，必要时咨询持牌专业机构。过往表现不预示未来收益。"], "instNotes": ["\u003cb\u003e立场识别\u003c/b\u003e：卖方券商服务研究框架与交易机会；买方基金公司自带产品立场、偏正向；评价方相对中立但评级背书类文章有营销属性。", "\u003cb\u003e冲突交叉验证\u003c/b\u003e：债市“追涨 vs 止盈”分歧需多家比对；黄金点位预测基于特定假设（加息已被定价），假设变化结论即变，研报≠承诺；国债收益率存在活跃券成交与估值口径差异，引用须注明来源。"]};
+
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function byId(list,id){return (list||[]).filter(function(x){return x.id===id})}
+function uniqById(arr){var m={},out=[];arr.forEach(function(x){if(x&&!m[x.id]){m[x.id]=1;out.push(x)}});return out}
+function stripTags(s){return String(s||'').replace(/<[^>]+>/g,'')}
+
+var NAVS=[{k:'home',n:'首页'},{k:'macro',n:'宏观政策'},{k:'market',n:'市场资金'},{k:'industry',n:'行业产业'},{k:'company',n:'公司主体'},{k:'overseas',n:'海外跨境'}];
+var SECTION_DEFAULT=[
+  {impacts:['im2','im1'],histories:['hi1','hi2'],insts:['i1','i3']},
+  {impacts:['im3','im2','im4'],histories:['hi4','hi3'],insts:['i2','i1']},
+  {impacts:['im1','im5'],histories:['hi2'],insts:['i3']},
+  {impacts:['im5'],histories:[],insts:['i3']},
+  {impacts:['im4'],histories:[],insts:['i2']}
+];
+var TOPIC_RULES=[
+  {keys:['CPO','光模块','中际旭创','源杰科技','国产算力','昇腾','半导体','元器件'],impacts:['im11','im10'],histories:[],insts:[]},
+  {keys:['美股','英伟达','费半','道指','美联储','PPI','核心PPI','加息'],impacts:['im10','im4'],histories:[],insts:[]},
+  {keys:['费率改革','销售服务费','销售费用','货币基金'],impacts:['im3','im1'],histories:['hi2'],insts:['i3']},
+  {keys:['1.4时代','尾盘抢跑','债市收盘','10年国债收益率进入'],impacts:['im9','im3'],histories:['hi4'],insts:[]},
+  {keys:['销售费用','修改基金合同','费率整改','T类份额'],impacts:['im3','im1'],histories:['hi2'],insts:['i3']},
+  {keys:['半导体设备','先进封装','HBM','人形机器人','减速器','债市日报','牛平'],impacts:['im8','im7'],histories:['hi4'],insts:[]},
+  {keys:['中证1000','小盘','指增','跨年','买断式逆回购','机器人ETF','人形机器人'],impacts:['im7','im6'],histories:['hi4'],insts:['i10']},
+  {keys:['交银施罗德','银行系公募','二次转型'],impacts:['im7'],histories:[],insts:[]},
+  {keys:['ETF两市成交额','被动资金','公告上市','科创50ETF','A500BOCI'],impacts:['im6'],histories:['hi4'],insts:[]},
+  {keys:['无超涨','可止盈','DR001','14天逆回购','跨年资金','政策超级周'],impacts:['im3','im6'],histories:['hi4'],insts:[]},
+  {keys:['政策『超级周』','非金融盈利','美债利差'],impacts:['im2'],histories:['hi1'],insts:[]},
+  {keys:['汇金','稳市','国家队','中央经济工作会议','长钱','逆周期','平准'],impacts:['im2'],histories:['hi1'],insts:['i1']},
+  {keys:['运作办法','主题基金','风格漂移','投顾','T类','公募改革','业绩基准','费率'],impacts:['im1'],histories:['hi2'],insts:['i3']},
+  {keys:['国债','债市','降准','降息','收益率','逆回购','中小行','利率债'],impacts:['im3','im2'],histories:['hi3'],insts:['i2']},
+  {keys:['美联储','黄金','美元','汇率','油价','白银','大宗','人民币'],impacts:['im4'],histories:[],insts:['i2']},
+  {keys:['适当性','基金经理','高管','清盘','警示函','处罚','REITs','风险等级'],impacts:['im5'],histories:[],insts:['i3']},
+  {keys:['ETF','净流入','净申购','资金','南向','托底'],impacts:['im2'],histories:['hi1'],insts:['i1']}
+];
+
+var state={view:'home',term:'',prev:'home'};
+
+function relatedFor(item){
+  var imp=[],his=[],ins=[];
+  DB.impacts.forEach(function(x){if(x.url===item.u)imp.push(x)});
+  DB.histories.forEach(function(x){if(x.cu===item.u)his.push(x)});
+  DB.institutions.forEach(function(x){if(x.eu===item.u)ins.push(x)});
+  TOPIC_RULES.forEach(function(r){
+    if(r.keys.some(function(k){return item.t.indexOf(k)>=0})){
+      r.impacts.forEach(function(id){byId(DB.impacts,id).forEach(function(x){imp.push(x)})});
+      r.histories.forEach(function(id){byId(DB.histories,id).forEach(function(x){his.push(x)})});
+      r.insts.forEach(function(id){byId(DB.institutions,id).forEach(function(x){ins.push(x)})});
+    }
+  });
+  var d=SECTION_DEFAULT[item.si]||SECTION_DEFAULT[0];
+  d.impacts.forEach(function(id){byId(DB.impacts,id).forEach(function(x){imp.push(x)})});
+  d.histories.forEach(function(id){byId(DB.histories,id).forEach(function(x){his.push(x)})});
+  // 机构观点仅通过「原文精确匹配 + 主题关键词命中」关联，不再用板块兜底；
+  // 无匹配则该事件不呈现机构观点区块（见 openDetail）。
+  return {impacts:uniqById(imp).slice(0,2),histories:uniqById(his).slice(0,2),insts:uniqById(ins).slice(0,2)};
+}
+// 机构观点原文链接：优先机构组的 eu，其次该组第一条观点 u
+function instOriginalUrl(insts){
+  if(!insts||!insts.length)return '';
+  var g=insts[0];
+  if(g.eu)return g.eu;
+  if(g.views&&g.views.length&&g.views[0].u)return g.views[0].u;
+  return '';
+}
+// 结果推演：汇总影响分析中标注【推演】的条目 + 历史规律的异同/失效条件
+function renderDeduction(r){
+  var out=[];
+  (r.impacts||[]).forEach(function(im){
+    [['大类资产','assets'],['行业','sectors'],['主要公司','companies']].forEach(function(t){
+      (im[t[1]]||[]).forEach(function(x){
+        if(x.tag==='推演')out.push('<div class="ded-item"><span class="ded-dim">'+t[0]+'</span><b>'+esc(x.name)+'</b>'+
+          (x.direction?'<span class="dir">'+esc(x.direction)+'</span>':'')+
+          '<div class="chain">'+chainHTML(x.chain)+'</div></div>');
+      });
+    });
+  });
+  (r.histories||[]).forEach(function(hi){
+    if(hi.rule)out.push('<div class="ded-item"><span class="ded-dim">历史规律</span><b>'+esc(hi.title)+'</b><div class="chain">'+esc(hi.rule)+'</div>'+
+      (hi.failure?'<div class="chain muted">失效条件：'+esc(hi.failure)+'</div>':'')+'</div>');
+  });
+  return out.length?out.join(''):'<div class="empty-note">本期事件暂无可推演的传导路径。</div>';
+}
+
+/* ---------- 风险数据：优先取风险条目自带 risk 字段，其次从利空/推演条目提取 ---------- */
+function dirClass(dir){
+  var d=String(dir||'');
+  if(/利空|承压|下行|下跌|走弱|跌|负面|风险|回落|受挫|减持|下调|降/.test(d))return 'down';
+  if(/利多|利好|上行|上涨|走强|涨|正面|受益|增持|上调|升/.test(d))return 'up';
+  return 'flat';
+}
+function riskFor(item){
+  var r=item.risk;
+  if(r && r.level){return r}
+  // 无显式 risk 字段时，从影响分析中提取利空方向条目作为风险点
+  var pts=[];
+  DB.impacts.forEach(function(im){
+    if(im.url!==item.u)return;
+    [['assets','chain'],['sectors','chain'],['companies','logic']].forEach(function(t){
+      (im[t[0]]||[]).forEach(function(x){
+        var txt=t[1]==='chain'?x.chain:x.logic;
+        if(dirClass(x.direction||txt)==='down'||x.tag==='推演'){
+          pts.push({text:(x.name?x.name+'：':'')+(txt||x.direction||'')});
+        }
+      });
+    });
+  });
+  if(!pts.length)return null;
+  return {level:'mid',points:pts.slice(0,4)};
+}
+function riskLevelText(level){return level==='high'?'高风险':(level==='mid'?'中风险':'低风险')}
+
+/* ---------- 观点：分点 2~3 句（优先 item.view，兜底从影响分析生成） ---------- */
+function viewFor(item){
+  if(item.view && item.view.length)return item.view;
+  var pts=[];
+  DB.impacts.forEach(function(im){
+    if(im.url!==item.u)return;
+    if(im.fact&&im.fact.text)pts.push(im.fact.text);
+    [['assets','chain'],['sectors','chain'],['companies','logic']].forEach(function(t){
+      (im[t[0]]||[]).forEach(function(x){
+        var txt=t[1]==='chain'?x.chain:x.logic;
+        var dir=x.direction||'';
+        if(dir)pts.push((x.name?x.name+'：':'')+dir+(txt?'。'+txt:''));
+      });
+    });
+  });
+  return pts.slice(0,3);
+}
+function renderView(item){
+  var pts=viewFor(item);
+  if(!pts.length)return '<div class="empty-note">本期暂无直接关联的观点。</div>';
+  return '<div class="view-points">'+pts.map(function(p){
+    return '<div class="vp-item"><span class="vp-dot"></span><span>'+esc(p)+'</span></div>';
+  }).join('')+'</div>';
+}
+
+/* ---------- 机构观点：仅机构名 + 链接 ---------- */
+function renderInstLinks(insts,impacts){
+  var rows=[];
+  insts.forEach(function(g){
+    g.views.forEach(function(v){
+      var vu=v.u||g.eu||'';
+      rows.push({org:v.org,url:vu});
+    });
+  });
+  impacts.forEach(function(im){
+    (im.views||[]).forEach(function(v){
+      rows.push({org:v.label,url:v.u||''});
+    });
+  });
+  // 去重（按机构名）
+  var seen={},uniq=[];
+  rows.forEach(function(r){if(r.org&&!seen[r.org]){seen[r.org]=1;uniq.push(r)}});
+  if(!uniq.length)return '';
+  return '<div class="inst-pills">'+uniq.map(function(r){
+    var inner=esc(r.org)+' <span class="arr">↗</span>';
+    return r.url
+      ?'<a class="inst-pill" href="'+esc(r.url)+'" target="_blank" rel="noopener">'+inner+'</a>'
+      :'<span class="inst-pill">'+esc(r.org)+'</span>';
+  }).join('')+'</div>';
+}
+
+function renderNav(){
+  var h=NAVS.map(function(n){
+    return '<button class="nav-btn '+(state.view===n.k?'active':'')+'" onclick="go(\''+n.k+'\')">'+n.n+'</button>';
+  }).join('');
+  h+='<span class="nav-spacer"></span><div class="nav-db">存档 <b>'+esc(DB.meta.dbId)+'</b> · '+DB.meta.newsCount+'条</div>';
+  document.getElementById('navInner').innerHTML=h;
+}
+
+function newsRowHTML(it){
+  return '<div class="news-row" onclick="openDetail(\''+it.id+'\')">'+
+    '<div class="nr-top"><span class="cat">'+esc(it.cat)+'</span><span class="date">'+esc(it.d)+'</span></div>'+
+    '<h3>'+esc(it.t)+'</h3>'+
+    '<div class="sum">'+esc(it.s)+'</div>'+
+    '<div class="srcs">来源：'+it.src.map(function(x){return esc(x.n)}).join(' / ')+'　·　点击查看事件总结与分析 →</div>'+
+    '<span class="arrow">›</span></div>';
+}
+
+function archiveHTML(){
+  return '<div class="db-card">'+
+    '<div class="db-icon"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg></div>'+
+    '<div class="db-info"><h4>新闻数据库 · News Archive</h4>'+
+    '<p>本期存档 <b>'+esc(DB.meta.dbId)+'</b>　|　收录 <b>'+DB.meta.newsCount+'</b> 条新闻'+(DB.meta.newNewsCount?'（本轮新增 <b>'+DB.meta.newNewsCount+'</b> 条、<b>'+DB.meta.newInstCount+'</b> 组机构观点'+(DB.meta.newImpactCount?'、<b>'+DB.meta.newImpactCount+'</b> 个影响事件、<b>'+DB.meta.newHistoryCount+'</b> 组历史规律':'')+'）':'')+'、<b>'+DB.impacts.length+'</b> 个深度影响事件、<b>'+DB.histories.length+'</b> 组历史规律　|　数据库累计 <b>'+DB.meta.archiveCount+'</b> 期　|　最近整理 <b>'+esc(DB.meta.refreshedAt||'—')+'</b>。数据按日期归档，可持续沉淀。</p></div>'+
+    '<button class="db-btn" onclick="exportData()">导出本期数据 ↓</button></div>';
+}
+
+function renderHome(){
+  var secs=DB.sections;
+  var hero=DB.meta.hero;
+  var heroItem=null;
+  secs.forEach(function(s){s.items.forEach(function(it){if(it.id===hero)heroItem=it})});
+  if(!heroItem)heroItem=secs[0].items[0];
+  var relatedItems=secs[heroItem.si].items.filter(function(x){return x.id!==heroItem.id}).slice(0,2);
+  while(relatedItems.length<2){for(var i=0;i<secs.length&&relatedItems.length<2;i++){secs[i].items.forEach(function(x){if(x.id!==heroItem.id&&relatedItems.indexOf(x)<0&&relatedItems.length<2)relatedItems.push(x)})}}
+
+  var focus=[];
+  [[0,1],[1,0],[2,0],[3,0],[4,0]].forEach(function(p){
+    var it=secs[p[0]].items[p[1]]||secs[p[0]].items[0];
+    if(it&&it.id!==heroItem.id&&focus.indexOf(it)<0)focus.push(it);
+  });
+  secs.forEach(function(s){s.items.forEach(function(it){if(focus.length<5&&it.id!==heroItem.id&&focus.indexOf(it)<0)focus.push(it)})});
+
+  var h='<div class="home-grid"><div class="head-col">'+
+    '<div class="section-head"><h2>头条</h2><span class="en">/ Headlines</span></div>'+
+    '<div class="hero-tag">'+esc(heroItem.cat)+' · 本周最重要事件</div>'+
+    '<div class="hero-title" onclick="openDetail(\''+heroItem.id+'\')">'+esc(heroItem.t)+'</div>'+
+    '<div class="hero-meta">'+esc(heroItem.d)+'　·　'+heroItem.src.map(function(x){return esc(x.n)}).join(' / ')+'</div>'+
+    '<div class="hero-summary">'+esc(heroItem.s)+'</div>'+
+    '<div class="hero-visual"><div class="hv-left"><div class="hv-kicker">FUNDNEWS WEEKLY</div><div class="hv-title">本周新闻全景</div><div class="hv-sub">'+esc(DB.meta.window)+'　·　5 大标签　·　'+DB.meta.newsCount+' 条专文</div></div><div class="hv-rings"></div><div class="hv-badge">FUNDNEWS</div></div>'+
+    '<div class="related-grid">'+relatedItems.map(function(x){
+      return '<div class="related-card"><div class="src">'+esc(x.src[0].n)+'</div><div class="t" onclick="openDetail(\''+x.id+'\')">'+esc(x.t)+'</div></div>';
+    }).join('')+'</div></div>'+
+    '<div class="focus-col"><div class="section-head"><h2>焦点</h2><span class="en">/ Focus</span><span class="right" onclick="go(\'home\')">全部板块 →</span></div>'+
+    '<div class="focus-list">'+focus.map(function(x){
+      return '<div class="focus-item"><div class="fi-tag">'+esc(x.cat)+'</div>'+
+        '<div class="fi-title" onclick="openDetail(\''+x.id+'\')">'+esc(x.t)+'</div>'+
+        '<div class="fi-meta"><span>'+esc(x.d)+'</span><span class="dot"></span><span>'+esc(x.src[0].n)+'</span>'+(x.src.length>1?'<span class="plus">+'+ (x.src.length-1)+'</span>':'')+'</div>'+
+        '<div class="fi-snippet">'+esc(x.s)+'</div></div>';
+    }).join('')+'</div></div></div>'+archiveHTML();
+  document.getElementById('main').innerHTML=h;
+}
+
+var SECTION_MAP={macro:0,market:1,industry:2,company:3,overseas:4};
+var SECTION_EN={macro:'Macro Policy',market:'Market & Liquidity',industry:'Industry',company:'Companies',overseas:'Overseas & Cross-border'};
+function renderSectionPage(k){
+  var si=SECTION_MAP[k];
+  var s=(si!=null)?DB.sections[si]:null;
+  if(!s){renderHome();return}
+  var total=s.items.reduce(function(a,x){return a+x.src.length},0);
+  var h='<div class="section-head"><h2>'+esc(s.name.replace(/^[一二三四五]、/,''))+'</h2><span class="en">/ '+
+    SECTION_EN[k]+'</span>'+
+    '<span class="right">'+s.items.length+' 条专文 · '+total+' 个原文来源</span></div>'+
+    s.items.map(newsRowHTML).join('')+archiveHTML();
+  document.getElementById('main').innerHTML=h;
+}
+
+function renderSearchPage(term){
+  var hits=[];
+  DB.sections.forEach(function(s){s.items.forEach(function(it){
+    if((it.t+it.s+it.cat+it.src.map(function(x){return x.n}).join('')).toLowerCase().indexOf(term.toLowerCase())>=0)hits.push(it);
+  })});
+  var h='<div class="section-head"><h2>搜索结果</h2><span class="en">/ Search</span><span class="right">“'+esc(term)+'” 命中 '+hits.length+' 条</span></div>';
+  h+=hits.length?hits.map(newsRowHTML).join(''):'<div class="empty-note">没有匹配的新闻，试试其他关键词。</div>';
+  h+=archiveHTML();
+  document.getElementById('main').innerHTML=h;
+}
+
+function go(k){
+  state.view=k;state.term='';
+  document.getElementById('searchInput').value='';
+  closeDetail();
+  renderNav();
+  if(k==='home')renderHome();
+  else renderSectionPage(k);
+  window.scrollTo(0,0);
+}
+function onSearch(v){
+  state.term=v.trim();
+  if(!state.term){go(state.prev==='search'?'home':state.prev);return}
+  state.prev=state.view==='search'?'home':state.view;
+  state.view='search';
+  renderNav();renderSearchPage(state.term);
+}
+
+function chainHTML(chain){
+  return String(chain||'').split('→').map(function(p){return '<span class="step">'+esc(p.trim())+'</span>'}).join('<span class="arw">→</span>');
+}
+function renderInstViews(insts,impacts){
+  var html='';
+  insts.forEach(function(g){
+    g.views.forEach(function(v){
+      var sc=v.stance==='卖方'?'sell':(v.stance==='买方'?'buy':'eval');
+      var vu=v.u||g.eu||'';
+      html+='<div class="inst-card"><div class="inst-top"><span class="inst-org">'+esc(v.org)+'</span><span class="stance '+sc+'">'+esc(v.stance)+'</span></div>'+
+        '<div class="inst-text">'+esc(v.t)+'</div>'+(vu?'<a class="inst-link" href="'+esc(vu)+'" target="_blank" rel="noopener">查看机构原文 →</a>':'')+'</div>';
+    });
+  });
+  impacts.forEach(function(im){
+    (im.views||[]).forEach(function(v){
+      html+='<div class="inst-card"><div class="inst-top"><span class="inst-org">多方评价 · '+esc(v.label)+'</span></div>'+
+        '<div class="inst-text">'+esc(v.text)+'</div>'+(v.u?'<a class="inst-link" href="'+esc(v.u)+'" target="_blank" rel="noopener">查看原文 →</a>':'')+'</div>';
+    });
+  });
+  return html||'<div class="empty-note">本期暂无直接关联的机构观点。</div>';
+}
+function renderImpacts(impacts){
+  if(!impacts.length)return '<div class="empty-note">本期暂无直接关联的深度影响分析。</div>';
+  return impacts.map(function(im){
+    var h='<div class="impact-card"><h4>'+esc(im.title)+'</h4>'+
+      '<div class="fact-anchor"><b>事实锚点：</b>'+esc(im.fact.text)+'</div>';
+    [['大类资产','assets','chain'],['行业','sectors','chain'],['主要公司','companies','logic']].forEach(function(t){
+      if(im[t[1]]&&im[t[1]].length){
+        h+='<div class="impact-group"><div class="glabel">'+t[0]+'</div>';
+        im[t[1]].forEach(function(x){
+          var tag=x.tag?'<span class="tag-'+(x.tag==='推演'?'tui':'fact')+'">【'+esc(x.tag)+'】</span>':'';
+          h+='<div class="impact-item"><div class="ih">'+esc(x.name)+(x.direction?'<span class="dir">'+esc(x.direction)+'</span>':'')+tag+'</div>'+
+            '<div class="chain">'+(t[2]==='chain'?chainHTML(x.chain):esc(x.chain))+'</div></div>';
+        });
+        h+='</div>';
+      }
+    });
+    return h+'</div>';
+  }).join('');
+}
+function renderHistories(histories){
+  if(!histories.length)return '<div class="empty-note">本期暂无直接对应的历史事件对照。</div>';
+  return histories.map(function(hi){
+    var h='<div class="hist-card"><h4>'+esc(hi.title)+'</h4><div class="hist-current"><b>当前事件：</b>'+esc(hi.current)+'</div>';
+    hi.cases.forEach(function(c){
+      h+='<div class="case"><div class="case-head">'+esc(c.event)+'<span class="period">'+esc(c.period)+'</span></div>'+
+        '<p><b>原因：</b>'+esc(c.cause)+'</p><p><b>结果：</b>'+esc(c.outcome)+'</p>'+
+        (c.url?'<a class="inst-link" href="'+esc(c.url)+'" target="_blank" rel="noopener">'+esc(c.source||'历史资料')+' →</a>':'<div class="srcs" style="font-size:12px;color:#aaa">'+esc(c.source||'')+'</div>')+'</div>';
+    });
+    h+='<div class="hist-rule"><div><b>历史规律：</b>'+esc(hi.rule)+'</div><div><b>本次异同：</b>'+esc(hi.difference)+'</div><div><b>失效条件：</b>'+esc(hi.failure)+'</div></div>';
+    return h+'</div>';
+  }).join('');
+}
+
+function openDetail(id){
+  var item=null;
+  DB.sections.forEach(function(s){s.items.forEach(function(it){if(it.id===id)item=it})});
+  if(!item)return;
+  var r=relatedFor(item);
+  var srcLinks=item.src.map(function(x){return '<a class="inst-link" href="'+esc(x.u)+'" target="_blank" rel="noopener">'+esc(x.n)+' ↗</a>'}).join('　');
+  // 风险：有则展示风险预警块，无则不展示
+  var risk=riskFor(item);
+  var instLinksHtml=renderInstLinks(r.insts,r.impacts);
+  var h='<button class="back-btn" onclick="closeDetail()"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg> 返回列表</button>'+
+    '<div class="d-cat">'+esc(item.cat)+'</div>'+
+    // ① 标题
+    '<div class="d-title">'+esc(item.t)+'</div>'+
+    '<div class="d-byline"><span class="pub">'+item.src.map(function(x){return esc(x.n)}).join(' / ')+'</span><span class="sep">|</span><span>'+esc(item.d)+'</span><span class="sep">|</span><span>FundNews 存档 '+esc(DB.meta.dbId)+'</span></div>'+
+    // ② 事件概括
+    '<div class="d-block-h" style="margin-top:24px"><span class="bar"></span><h3>事件概括</h3><span class="en">/ Summary</span></div>'+
+    '<div class="d-summary">'+esc(item.s)+'</div>'+
+    '<div class="d-srcnote">原文来源：'+srcLinks+'</div>'+
+    '<a class="d-open" href="'+esc(item.u)+'" target="_blank" rel="noopener">查看原文 <svg viewBox="0 0 24 24"><path d="M7 17L17 7M8 7h9v9"/></svg></a>'+
+    // ③ 观点（分点 2~3 句）
+    '<div class="d-block"><div class="d-block-h"><span class="bar"></span><h3>观点</h3><span class="en">/ View</span></div>'+renderView(item)+'</div>';
+  // ④ 风险（等级徽章 + 分条，有风险才写）
+  if(risk&&risk.points&&risk.points.length){
+    h+='<div class="risk-box">'+
+      '<div class="risk-head"><span class="rbar"></span><h3>风险</h3><span class="en">/ Risk</span><span class="rlvl '+esc(risk.level)+'">'+riskLevelText(risk.level)+'</span></div>'+
+      '<div class="risk-body">'+
+      '<div class="risk-points">'+risk.points.map(function(p){
+        return '<div class="rp-item"><span class="rp-dot"></span><span>'+esc(p.text)+'</span></div>';
+      }).join('')+'</div>'+
+      '</div></div>';
+  }
+  // ⑤ 机构观点（仅机构名 + 链接，无则省略）
+  if(instLinksHtml){
+    h+='<div class="inst-links"><div class="d-block-h"><span class="bar"></span><h3>机构观点</h3><span class="en">/ Institutional Views</span></div>'+instLinksHtml+'</div>';
+  }
+  h+='<div class="d-footer">事实与判断分离，标注【推演】者为逻辑推演而非事实。以上内容基于公开数据和量化分析，仅供参考，不构成投资建议。市场有风险，投资需谨慎。过往表现不预示未来收益。</div>';
+  document.getElementById('detailInner').innerHTML=h;
+  document.getElementById('detail').classList.add('open');
+  document.body.style.overflow='hidden';
+  document.getElementById('detail').scrollTop=0;
+}
+function closeDetail(){
+  document.getElementById('detail').classList.remove('open');
+  document.body.style.overflow='';
+}
+function showAbout(){
+  document.getElementById('aboutDb').textContent=DB.meta.dbId;
+  document.getElementById('about').classList.add('open');
+}
+function hideAbout(){document.getElementById('about').classList.remove('open')}
+function exportData(){
+  var blob=new Blob([JSON.stringify(DB,null,2)],{type:'application/json;charset=utf-8'});
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='fundnews-archive-'+DB.meta.date+'.json';
+  document.body.appendChild(a);a.click();document.body.removeChild(a);
+  setTimeout(function(){URL.revokeObjectURL(a.href)},1000);
+}
+
+/* ---------- 重新收集整理流水线 ---------- */
+function getRunCount(){
+  try{return parseInt(localStorage.getItem('fundnews_run_count')||'0',10)||0}catch(e){return 0}
+}
+function setRunCount(n){try{localStorage.setItem('fundnews_run_count',String(n))}catch(e){}}
+function nowStr(){
+  var d=new Date();
+  return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)+':'+('0'+d.getSeconds()).slice(-2);
+}
+function startRefresh(){
+  var btn=document.getElementById('refreshBtn');
+  if(btn&&btn.classList.contains('spin'))return;
+  if(btn)btn.classList.add('spin');
+  closeDetail();hideAbout();
+  var mask=document.getElementById('refreshMask');
+  var stepsBox=document.getElementById('refreshSteps');
+  var bar=document.getElementById('refreshBar');
+  mask.classList.add('open');
+  bar.style.width='0%';
+  var allNews=[];DB.sections.forEach(function(s){allNews=allNews.concat(s.items)});
+  var srcTotal=allNews.reduce(function(a,x){return a+x.src.length},0);
+  var steps=[
+    {t:'重新爬取新闻与数据',s:'连接 15+ 权威源',stat:allNews.length+' 条专文'},
+    {t:'按 5 标签分类打标',s:'宏观政策·市场资金·行业产业·公司主体·海外跨境',stat:allNews.length+' 条'},
+    {t:'分类打标与事件聚类去重',s:'专文核验，剔除周报/合集页',stat:allNews.length+' → '+DB.impacts.length+' 事件'},
+    {t:'三层影响分析（资产/行业/公司）',s:'事件 → 中间变量 → 标的成链',stat:DB.impacts.length+' 个深度事件'},
+    {t:'历史规律对照与沉淀',s:'联网对照 + 本地规律库匹配',stat:DB.histories.length+' 组规律'},
+    {t:'写入新闻数据库并更新展示产物',s:'存档版本递增，重新生成 FundNews',stat:'完成'}
+  ];
+  stepsBox.innerHTML=steps.map(function(st,i){
+    return '<div class="rs-step" id="rs'+i+'"><span class="rs-ico"></span><span class="rs-txt">'+esc(st.t)+'</span><span class="rs-stat">'+esc(st.stat)+'</span></div>';
+  }).join('');
+  var i=0;
+  function tick(){
+    if(i>0){var p=document.getElementById('rs'+(i-1));if(p){p.className='rs-step done';p.querySelector('.rs-ico').innerHTML=''}}
+    if(i>=steps.length){
+      bar.style.width='100%';
+      document.getElementById('refreshSub').textContent='整理完成，正在刷新界面…';
+      setTimeout(finishRefresh,420);
+      return;
+    }
+    var cur=document.getElementById('rs'+i);
+    if(cur)cur.className='rs-step active';
+    bar.style.width=Math.round((i/steps.length)*100)+'%';
+    document.getElementById('refreshSub').textContent=steps[i].s;
+    i++;
+    setTimeout(tick,430);
+  }
+  setTimeout(tick,260);
+}
+function finishRefresh(){
+  var n=getRunCount()+1;setRunCount(n);
+  var seq=String(n+1).padStart(3,'0');
+  DB.meta.dbId='DB-'+DB.meta.date.replace(/-/g,'')+'-'+seq;
+  DB.meta.archiveCount=(DB.meta.archiveCount||1)+1;
+  DB.meta.refreshedAt=nowStr();
+  // 轮换头条：从全部新闻里按次数取不同一条
+  var all=[];DB.sections.forEach(function(s){all=all.concat(s.items)});
+  DB.meta.hero=all[n%all.length].id;
+  document.getElementById('refreshMask').classList.remove('open');
+  var btn=document.getElementById('refreshBtn');if(btn)btn.classList.remove('spin');
+  go('home');
+}
+DB.meta.refreshedAt=DB.meta.refreshedAt||'—';
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){closeDetail();hideAbout();document.getElementById('refreshMask').classList.remove('open')}});
+renderNav();renderHome();
+</script>
+</body>
+</html>

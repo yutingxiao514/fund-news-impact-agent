@@ -1,0 +1,7 @@
+# Python 缓存
+__pycache__/
+*.pyc
+*.pyo
+
+# 运行期自动生成的存档快照（每次 build 递增，无版本意义）
+assets/fundnews-db/*-v[0-9][0-9][0-9].json

@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>基金新闻影响分析研报 · {YYYY-MM-DD}</title>
+<style>
+  :root{
+    --bg:#f4f6f9; --card:#ffffff; --ink:#1f2937; --sub:#5c6878; --mute:#8a95a5;
+    --primary:#1b4b7a; --primary-2:#2a6bab; --primary-soft:#eaf2fa;
+    --gold:#b07d1e; --gold-soft:#faf3e2; --green-soft:#eaf5ee; --green:#2f7d4f;
+    --red:#c0392b; --red-soft:#fbeceb; --border:#e2e8f0; --shadow:0 2px 10px rgba(27,75,122,.06);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    line-height:1.7;font-size:15px}
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:1100px;margin:0 auto;padding:0 20px 80px}
+
+  header{background:linear-gradient(135deg,#1b4b7a,#2a6bab);color:#fff;padding:34px 0 30px;
+    box-shadow:0 4px 18px rgba(27,75,122,.18)}
+  header .wrap{padding-bottom:0}
+  h1{margin:8px 0 6px;font-size:28px;font-weight:700;letter-spacing:.5px}
+  .subtitle{opacity:.9;font-size:14px}
+  .stats{display:flex;gap:28px;margin-top:20px;flex-wrap:wrap}
+  .stat b{font-size:22px;display:block;line-height:1.2}
+  .stat span{font-size:12px;opacity:.85}
+
+  .toolbar{position:sticky;top:0;z-index:20;background:rgba(244,246,249,.94);
+    backdrop-filter:blur(8px);padding:14px 0 12px;border-bottom:1px solid var(--border);margin-bottom:22px}
+  .toolrow{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  .tabs{display:flex;gap:6px;background:#e8edf3;padding:4px;border-radius:10px;flex-wrap:wrap}
+  .tab{padding:8px 15px;border-radius:7px;cursor:pointer;font-size:14px;font-weight:600;color:var(--sub);
+    transition:.18s;white-space:nowrap}
+  .tab.active{background:#fff;color:var(--primary);box-shadow:0 1px 5px rgba(0,0,0,.08)}
+  .search{flex:1;min-width:200px;position:relative}
+  .search input{width:100%;padding:10px 14px 10px 38px;border:1px solid var(--border);border-radius:9px;
+    background:#fff;font-size:14px;outline:none;transition:.18s}
+  .search input:focus{border-color:var(--primary-2);box-shadow:0 0 0 3px rgba(42,107,171,.12)}
+  .search::before{content:"🔍";position:absolute;left:12px;top:9px;font-size:14px;opacity:.6}
+  .count{font-size:13px;color:var(--mute);white-space:nowrap}
+
+  .filters{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .chip{padding:6px 13px;border:1px solid var(--border);border-radius:20px;background:#fff;
+    cursor:pointer;font-size:12.5px;color:var(--sub);transition:.18s}
+  .chip:hover{border-color:var(--primary-2);color:var(--primary)}
+  .chip.active{background:var(--primary);color:#fff;border-color:var(--primary)}
+
+  .doc-head{margin:6px 0 18px}
+  .doc-head h2{font-size:20px;margin:0 0 4px;color:var(--primary)}
+  .doc-head p{margin:0;color:var(--sub);font-size:13.5px}
+
+  .cat-title{font-size:15px;font-weight:700;color:var(--primary);margin:30px 0 14px;
+    padding-left:12px;border-left:4px solid var(--gold);display:flex;align-items:center;gap:8px}
+  .cat-title .cn{font-size:12px;color:var(--mute);font-weight:400}
+
+  .card{background:var(--card);border:1px solid var(--border);border-radius:12px;
+    padding:20px 22px;margin-bottom:16px;box-shadow:var(--shadow);transition:.2s}
+  .card:hover{box-shadow:0 6px 20px rgba(27,75,122,.10);border-color:#cfdcea}
+  .card-top{display:flex;gap:12px;align-items:flex-start}
+  .num{flex:none;width:30px;height:30px;border-radius:8px;background:var(--primary-soft);color:var(--primary);
+    font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center}
+  .card h3{margin:0;font-size:17px;line-height:1.5;flex:1}
+  .card h3 a{color:var(--ink);border-bottom:2px solid transparent;transition:.15s}
+  .card h3 a:hover{color:var(--primary-2);border-bottom-color:var(--primary-2)}
+  .go{font-size:12px;color:var(--primary-2);opacity:.85;white-space:nowrap;margin-top:3px}
+
+  .block{margin-top:15px}
+  .block-label{font-size:12px;font-weight:700;letter-spacing:.5px;color:var(--mute);
+    text-transform:uppercase;margin-bottom:6px}
+  .fact{background:#f7f9fc;border-left:3px solid var(--primary-2);border-radius:0 8px 8px 0;
+    padding:10px 14px;font-size:14px;color:#374151}
+
+  /* 三层影响表 */
+  .layer{margin-top:12px}
+  .layer-name{font-size:13px;font-weight:700;color:var(--primary);margin-bottom:7px;
+    display:flex;align-items:center;gap:7px}
+  .layer-name .badge{font-size:10px;font-weight:600;background:var(--primary-soft);color:var(--primary);
+    padding:2px 8px;border-radius:10px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+  .tile{background:#f8fafc;border:1px solid var(--border);border-radius:9px;padding:11px 13px}
+  .tile .th{font-weight:700;font-size:14px;color:var(--ink);display:flex;align-items:center;
+    gap:8px;flex-wrap:wrap;margin-bottom:5px}
+  .dir{font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:10px;background:var(--green-soft);color:var(--green)}
+  .dir.neg{background:var(--red-soft);color:var(--red)}
+  .dir.neu{background:#eef1f5;color:var(--sub)}
+  .tile .chain{font-size:13px;color:#475569;line-height:1.65}
+  .tile .meta{font-size:11px;color:var(--mute);margin-top:6px}
+  .tag{font-size:10px;font-weight:600;color:var(--gold);border:1px solid var(--gold);
+    border-radius:4px;padding:0 4px;margin-left:4px}
+
+  .point{display:flex;gap:10px;padding:9px 0;border-bottom:1px dashed var(--border)}
+  .point:last-child{border-bottom:none}
+  .bullet{flex:none;font-size:11px;font-weight:700;padding:2px 8px;border-radius:5px;height:fit-content;margin-top:3px}
+  .impact .bullet{background:var(--primary-soft);color:var(--primary)}
+  .eval .bullet{background:var(--gold-soft);color:var(--gold)}
+  .view .bullet{background:var(--green-soft);color:var(--green)}
+  .point .txt{flex:1;font-size:14px;color:#334155}
+  .point .txt b{color:var(--ink)}
+  .point.sell .bullet{background:var(--primary-soft);color:var(--primary)}
+  .point.buy .bullet{background:var(--gold-soft);color:var(--gold)}
+  .point.third .bullet{background:var(--green-soft);color:var(--green)}
+  .point .stance{font-style:normal;font-size:10px;font-weight:600;margin-left:6px;padding:1px 5px;border:1px solid currentColor;border-radius:4px;opacity:.8}
+  .impact-list{margin:2px 0 0;padding-left:20px}
+  .impact-list li{font-size:14px;color:#334155;padding:4px 0;line-height:1.75}
+
+  .srcs{display:flex;gap:6px;flex-wrap:wrap;margin-top:16px;align-items:center}
+  .srcs-inline{display:inline-flex;gap:5px;flex-wrap:wrap;margin-left:6px;vertical-align:middle}
+  .src{display:inline-flex;align-items:center;gap:3px;padding:3px 9px;border-radius:14px;
+    background:var(--primary-soft);color:var(--primary);font-size:11.5px;font-weight:600;
+    border:1px solid transparent;transition:.16s;white-space:nowrap}
+  .src:hover{background:var(--primary);color:#fff}
+  .src.gold{background:var(--gold-soft);color:var(--gold)}
+  .src.gold:hover{background:var(--gold);color:#fff}
+  a.src.sell{color:var(--primary)} a.src.buy{color:var(--gold)} a.src.third{color:var(--green)}
+  .src::after{content:"↗";font-size:10px;opacity:.7}
+
+  /* 历史规律 */
+  .hist-flow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .hist-node{flex:1;min-width:160px;background:#f8fafc;border:1px solid var(--border);
+    border-radius:9px;padding:11px 13px;font-size:13px;color:#475569}
+  .hist-node .hn-title{font-size:11px;font-weight:700;color:var(--mute);margin-bottom:5px;text-transform:uppercase}
+  .hist-rule{background:var(--gold-soft);border-left:3px solid var(--gold);border-radius:0 8px 8px 0;
+    padding:11px 14px;margin-top:12px;font-size:14px;color:#5c4a1e}
+  .hist-warn{background:var(--red-soft);border-left:3px solid var(--red);border-radius:0 8px 8px 0;
+    padding:11px 14px;margin-top:8px;font-size:13.5px;color:#7a2f26}
+
+  .news-item{padding:14px 0;border-bottom:1px solid var(--border)}
+  .news-item:last-child{border-bottom:none}
+  .news-title{font-size:15px;font-weight:600;color:var(--ink);cursor:pointer;transition:.15s}
+  .news-title a:hover{color:var(--primary-2)}
+  .news-title .go{display:inline;font-size:11px;margin-left:5px}
+  .news-sum{font-size:13.5px;color:var(--sub);margin:5px 0 0}
+  .news-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}
+  .date{font-size:11.5px;color:var(--mute)}
+
+  .method{background:#fff;border:1px solid var(--border);border-radius:12px;padding:20px 22px;
+    margin-top:26px;box-shadow:var(--shadow)}
+  .method h2{font-size:17px;color:var(--primary);margin:0 0 12px}
+  .method ol{margin:0;padding-left:20px}
+  .method li{margin-bottom:9px;font-size:14px;color:#374151}
+
+  .empty{text-align:center;padding:50px;color:var(--mute);font-size:14px}
+  .foot{text-align:center;color:var(--mute);font-size:12px;margin-top:40px;
+    padding-top:18px;border-top:1px solid var(--border)}
+  mark{background:#fff2b8;color:inherit;border-radius:2px}
+  @media(max-width:640px){h1{font-size:22px}.stats{gap:18px}.card{padding:16px}.stat b{font-size:18px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>基金新闻影响分析研报</h1>
+    <div class="subtitle">{YYYY-MM-DD} ｜ 点击标题跳转新闻原文 · 点击来源跳转研判原文 · 事实与判断分离，不构成投资建议</div>
+    <div class="stats">
+      <div class="stat"><b id="stNews">0</b><span>新闻条目</span></div>
+      <div class="stat"><b id="stLinks">0</b><span>原文链接</span></div>
+      <div class="stat"><b id="stDocs">4</b><span>专题文档</span></div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="toolbar">
+    <div class="toolrow">
+      <div class="tabs">
+        <div class="tab active" data-doc="news">新闻简报（7维度）</div>
+        <div class="tab" data-doc="impact">影响分析（资产/行业/公司）</div>
+        <div class="tab" data-doc="history">历史规律</div>
+        <div class="tab" data-doc="inst">机构观点</div>
+      </div>
+      <div class="search"><input id="q" placeholder="搜索事件、资产、行业、公司、规律…"></div>
+      <div class="count" id="count"></div>
+    </div>
+    <div class="filters" id="filters"></div>
+  </div>
+
+  <div id="docHead" class="doc-head"></div>
+  <div id="content"></div>
+  <div id="method"></div>
+  <div class="foot">由 WorkBuddy 基金新闻影响分析 Agent 生成 · 所有链接均指向原文 · 观点归属已标注，不构成投资建议</div>
+</div>
+
+<script>
+/* ============ 数据区：运行时替换为本次内容（结构见 references/输出规范.md） ============
+   数据结构与示例见 references/输出规范.md。渲染逻辑无需改动。
+   无数据的 Tab 需同步从上方 .tabs 删除对应 div，并相应调整 stDocs 统计。 */
+const newsSections = [
+  {name:'一、宏观政策', items:[
+    {t:'示例：证监会发布公募基金费率改革方案',u:'https://www.csrc.gov.cn/',
+     s:'监管推动降低投资者成本，管理费与交易佣金费率下调。',
+     src:[{n:'证监会',u:'https://www.csrc.gov.cn/'}],d:'示例数据'}
+  ]}
+];
+const impactSections = [
+  {
+    id:'im1', title:'示例：公募基金费率改革方案落地', url:'https://www.csrc.gov.cn/',
+    fact:{ text:'证监会发布费率改革方案，管理费/交易佣金费率下调（示例数据，运行时替换）。', sources:[{n:'证监会',u:'https://www.csrc.gov.cn/'}] },
+    assets:[
+      {name:'权益',direction:'中性偏多',chain:'交易成本下降→市场活跃度提升→券商/基金板块情绪改善',
+       horizon:'短期',conf:'中',sources:[]}
+    ],
+    sectors:[
+      {name:'非银金融',direction:'短期承压',chain:'佣金费率下调直接压缩券商经纪与研究所收入',sources:[]}
+    ],
+    companies:[
+      {name:'头部公募',logic:'规模效应摊薄费率下降影响',tag:'推演',sources:[]}
+    ],
+    views:[
+      {type:'eval',label:'冷静',text:'T类份额对低费率品种改善有限，需警惕行业集中度上升。',u:'https://www.csrc.gov.cn/'}
+    ]
+  }
+];
+const historySections = [
+  {
+    id:'hi1', pattern_key:'fee_reform', title:'示例：费率改革的历史规律',
+    current:'本轮公募费率改革', cu:'https://www.csrc.gov.cn/',
+    cases:[
+      {event:'2023-2025公募费率改革',period:'2023-2025',cause:'监管推动行业让利',
+       outcome:'头部公募相对受益、中小公募承压、券商佣金收入受压',
+       source:'政策解读（需核实原文）',url:'https://www.csrc.gov.cn/'}
+    ],
+    rule:'费率下调对规模头部机构相对有利，行业集中度提升是中期趋势。',
+    difference:'本轮与此前相比覆盖范围更广、节奏更集中。',
+    failure:'若降幅超预期且缺乏规模效应支撑，头部利润同样承压。'
+  }
+];
+const instSections = [
+  {id:'i1', name:'示例专题：费率改革的机构视角',
+   event:'公募费率改革方案落地', eu:'https://www.csrc.gov.cn/',
+   views:[{org:'券商研究所（示例）',stance:'卖方',t:'研报观点转述（示例数据）',u:'https://www.csrc.gov.cn/'}],
+   impact:['对基金市场的传导影响（示例）']}
+];
+const methodList = [ '<b>避坑顺序</b>：先一手事实 → 再机制与业绩评价 → 再反向观点 → 警惕销售引导。' ];
+const instNotes = [ '<b>机构观点使用注意</b>：卖方/买方/评价方立场需标注；研报不等于承诺；冲突观点交叉验证。' ];
+
+/* ---------- 渲染逻辑 ---------- */
+let curDoc = 'news', curFilter = 'all', query = '';
+const DOC_KEY = {news:'newsSections', impact:'impactSections', history:'historySections', inst:'instSections'};
+
+function srcHtml(src, cls){
+  return (src||[]).map(x=>`<a class="src ${cls||''}" href="${x.u}" target="_blank" rel="noopener noreferrer">${x.n}</a>`).join('');
+}
+function dirCls(d){ return /承压|利空|受损|负面/.test(d||'')?'neg':(/中性|不确定/.test(d||'')?'neu':''); }
+function match(txt){ return !query || (txt||'').toLowerCase().includes(query.toLowerCase()); }
+function countLinks(){
+  let n=0;
+  newsSections.forEach(s=>s.items.forEach(i=>{n+=(i.src||[]).length}));
+  impactSections.forEach(s=>{
+    n+=(s.fact&&s.fact.sources||[]).length;
+    ['assets','sectors','companies'].forEach(k=>(s[k]||[]).forEach(x=>n+=(x.sources||[]).length));
+    (s.views||[]).forEach(v=>{if(v.u)n++});
+  });
+  historySections.forEach(s=>{(s.cases||[]).forEach(c=>{if(c.url)n++}); if(s.cu)n++;});
+  instSections.forEach(s=>{n+=1+(s.views||[]).length});
+  return n;
+}
+document.getElementById('stNews').textContent = newsSections.reduce((a,s)=>a+s.items.length,0);
+document.getElementById('stLinks').textContent = countLinks();
+document.getElementById('stDocs').textContent = ['newsSections','impactSections','historySections','instSections'].filter(k=>window[k]&&window[k].length).length;
+
+function renderNews(){
+  document.getElementById('docHead').innerHTML = `<h2>基金行业 · 新闻简报（7 维度）</h2><p>按宏观政策 / 权益市场 / 固收利率 / 基金产品 / 资金流向 / 大宗商品汇率 / 行业舆情整理，标题即原文链接。事实与判断分离，不构成投资建议。</p>`;
+  const box = document.getElementById('content');
+  let html='', shown=0, total=0;
+  newsSections.forEach((s,idx)=>{
+    const its = s.items.filter(i=>{total++; return match(i.t+' '+i.s+' '+i.src.map(x=>x.n).join(' '));});
+    if(!its.length || (curFilter!=='all' && curFilter!==String(idx))) return;
+    shown += its.length;
+    html += `<div class="cat-title">${s.name}<span class="cn">${its.length} 条</span></div><div class="card">`;
+    its.forEach(i=>{
+      html += `<div class="news-item">
+        <div class="news-title"><a href="${i.u}" target="_blank" rel="noopener noreferrer">${i.t}<span class="go">↗</span></a></div>
+        <div class="news-sum">${i.s}</div>
+        <div class="news-meta">${srcHtml(i.src)}<span class="date">${i.d}</span></div>
+      </div>`;
+    });
+    html += `</div>`;
+  });
+  box.innerHTML = html || '<div class="empty">没有匹配的新闻，换个关键词试试。</div>';
+  document.getElementById('count').textContent = `显示 ${shown} / ${total} 条新闻`;
+  document.getElementById('method').innerHTML = '';
+}
+
+function tileHtml(x){
+  const dir = x.direction?`<span class="dir ${dirCls(x.direction)}">${x.direction}</span>`:'';
+  const tag = x.tag?`<span class="tag">${x.tag}</span>`:'';
+  const meta = [x.horizon?'周期：'+x.horizon:'', x.conf?'置信：'+x.conf:''].filter(Boolean).join(' · ');
+  return `<div class="tile">
+    <div class="th">${x.name}${dir}${tag}</div>
+    <div class="chain">${x.chain||x.logic||''}</div>
+    ${meta?`<div class="meta">${meta}</div>`:''}
+    ${(x.sources||[]).length?`<div class="srcs">${srcHtml(x.sources)}</div>`:''}
+  </div>`;
+}
+function renderImpact(){
+  document.getElementById('docHead').innerHTML = `<h2>事件影响分析 · 大类资产 / 行业 / 主要公司</h2><p>事实锚点 → 三层影响拆解（事件→中间变量→标的）→ 多方评价。判断标注【推演】，不构成投资建议。</p>`;
+  const box = document.getElementById('content');
+  let html='', shown=0, total=0;
+  impactSections.forEach(s=>{
+    total++;
+    const hay = s.title+' '+s.fact.text+' '+[].concat(
+      (s.assets||[]).map(x=>x.name+x.chain),(s.sectors||[]).map(x=>x.name+x.chain),
+      (s.companies||[]).map(x=>x.name+x.logic),(s.views||[]).map(v=>v.text)).join(' ');
+    if(!match(hay) || (curFilter!=='all' && curFilter!==s.id)) return;
+    shown++;
+    const layer = (title,badge,arr)=> (arr&&arr.length)?`<div class="layer">
+      <div class="layer-name">${title}<span class="badge">${badge}</span></div>
+      <div class="grid">${arr.map(tileHtml).join('')}</div></div>`:'';
+    const views = (s.views||[]).filter(v=>match(v.text)).map(v=>`
+      <div class="point ${v.type}">
+        <span class="bullet">${v.label}</span>
+        <div class="txt">${v.text}${v.u?`<span class="srcs-inline"><a class="src" href="${v.u}" target="_blank" rel="noopener noreferrer">原文↗</a></span>`:''}</div>
+      </div>`).join('');
+    html += `<div class="card">
+      <div class="card-top">
+        <div class="num">${String(shown).padStart(2,'0')}</div>
+        <h3><a href="${s.url}" target="_blank" rel="noopener noreferrer">${s.title}</a></h3>
+        <a class="go" href="${s.url}" target="_blank" rel="noopener noreferrer">原文↗</a>
+      </div>
+      <div class="block"><div class="block-label">事实锚点 · 新闻原文</div>
+        <div class="fact">${s.fact.text}<div class="srcs">${srcHtml(s.fact.sources)}</div></div></div>
+      ${layer('大类资产','ASSET',s.assets)}
+      ${layer('行业','SECTOR',s.sectors)}
+      ${layer('主要公司','COMPANY',s.companies)}
+      ${views?`<div class="block"><div class="block-label">多方评价（含反向 / 冷静视角）</div>${views}</div>`:''}
+    </div>`;
+  });
+  box.innerHTML = html || '<div class="empty">没有匹配的事件，换个关键词试试。</div>';
+  document.getElementById('count').textContent = `显示 ${shown} / ${total} 个事件`;
+  document.getElementById('method').innerHTML = `<div class="method"><h2>影响分析方法（避坑顺序）</h2><ol>${methodList.map(x=>`<li>${x}</li>`).join('')}</ol></div>`;
+}
+
+function renderHistory(){
+  document.getElementById('docHead').innerHTML = `<h2>历史规律 · 对照、原因、结果与失效条件</h2><p>历史事件 → 原因 → 结果 → 对当前启示。历史不会简单重复，务必关注异同与失效条件。【历史对照】为类比推演。</p>`;
+  const box = document.getElementById('content');
+  let html='', shown=0, total=0;
+  historySections.forEach(s=>{
+    total++;
+    const hay = s.title+' '+s.current+' '+s.rule+' '+(s.cases||[]).map(c=>c.event+c.cause+c.outcome).join(' ');
+    if(!match(hay) || (curFilter!=='all' && curFilter!==s.id)) return;
+    shown++;
+    const cases = (s.cases||[]).map(c=>`<div class="hist-node">
+      <div class="hn-title">${c.event} · ${c.period}</div>
+      <div><b>原因：</b>${c.cause}</div>
+      <div><b>结果：</b>${c.outcome}</div>
+      ${c.url?`<div class="srcs">${srcHtml([{n:c.source||'来源',u:c.url}])}</div>`:(c.source?`<div class="meta" style="color:var(--mute);font-size:11px;margin-top:5px">${c.source}</div>`:'')}
+    </div>`).join('');
+    html += `<div class="card">
+      <div class="card-top">
+        <div class="num">${String(shown).padStart(2,'0')}</div>
+        <h3><a href="${s.cu||'#'}" target="_blank" rel="noopener noreferrer">${s.title}</a></h3>
+        ${s.cu?`<a class="go" href="${s.cu}" target="_blank" rel="noopener noreferrer">当前事件↗</a>`:''}
+      </div>
+      <div class="block"><div class="block-label">当前事件</div><div class="fact">${s.current}</div></div>
+      <div class="block"><div class="block-label">历史案例对照</div><div class="hist-flow">${cases}</div></div>
+      <div class="hist-rule"><b>提炼规律：</b>${s.rule}</div>
+      ${s.difference?`<div class="hist-node" style="margin-top:8px"><b>本次与历史的异同：</b>${s.difference}</div>`:''}
+      ${s.failure?`<div class="hist-warn"><b>失效条件：</b>${s.failure}</div>`:''}
+    </div>`;
+  });
+  box.innerHTML = html || '<div class="empty">没有匹配的规律，换个关键词试试。</div>';
+  document.getElementById('count').textContent = `显示 ${shown} / ${total} 组规律`;
+  document.getElementById('method').innerHTML = `<div class="method"><h2>历史对照方法</h2><ol><li>历史案例仅作类比推演（【历史对照】），不是确定性预测。</li><li>必须写明本次与历史的不同点与规律失效条件，避免刻舟求剑。</li><li>历史结论不得写成投资建议。</li></ol></div>`;
+}
+
+function renderInst(){
+  document.getElementById('docHead').innerHTML = `<h2>机构简报视角的事件影响分析</h2><p>券商研究所 / 基金公司投研 / 第三方评价机构研判：事件 → 机构观点（署名+立场）→ 对基金市场的传导。点击跳转原文。</p>`;
+  const box = document.getElementById('content');
+  let html='', shown=0, total=0;
+  instSections.forEach(s=>{
+    total++;
+    const hay = s.event+' '+s.name+' '+s.views.map(v=>v.org+' '+v.t).join(' ')+' '+s.impact.join(' ');
+    if(!match(hay) || (curFilter!=='all' && curFilter!==s.id)) return;
+    shown++;
+    const stanceCls = v=>v.stance==='买方'?'buy':(['评价方','多方','媒体'].indexOf(v.stance)>=0?'third':'sell');
+    const viewsHtml = s.views.map(v=>`
+      <div class="point ${stanceCls(v)}">
+        <span class="bullet">${v.org}<em class="stance">${v.stance}</em></span>
+        <div class="txt">${v.t}<span class="srcs-inline"><a class="src ${stanceCls(v)}" href="${v.u}" target="_blank" rel="noopener noreferrer">研报原文↗</a></span></div>
+      </div>`).join('');
+    html += `<div class="card">
+      <div class="card-top">
+        <div class="num">${String(shown).padStart(2,'0')}</div>
+        <h3><a href="${s.eu}" target="_blank" rel="noopener noreferrer">${s.name}：${s.event}</a></h3>
+        <a class="go" href="${s.eu}" target="_blank" rel="noopener noreferrer">原文↗</a>
+      </div>
+      <div class="block"><div class="block-label">机构研判 · 署名观点</div>${viewsHtml}</div>
+      <div class="block"><div class="block-label">对基金市场的传导影响</div><ol class="impact-list">${s.impact.map(x=>`<li>${x}</li>`).join('')}</ol></div>
+    </div>`;
+  });
+  box.innerHTML = html || '<div class="empty">没有匹配的机构观点，换个关键词试试。</div>';
+  document.getElementById('count').textContent = `显示 ${shown} / ${total} 个分析专题`;
+  document.getElementById('method').innerHTML = `<div class="method"><h2>机构观点使用注意</h2><ol>${instNotes.map(x=>`<li>${x}</li>`).join('')}</ol></div>`;
+}
+
+function renderFilters(){
+  const f = document.getElementById('filters');
+  let chips = [{id:'all',name:'全部'}];
+  if(curDoc==='news') chips = [{id:'all',name:'全部维度'},...newsSections.map((s,idx)=>({id:String(idx),name:s.name.replace(/^[一二三四五六七八]、/,'')}))];
+  else if(curDoc==='impact') chips = [{id:'all',name:'全部事件'},...impactSections.map(s=>({id:s.id,name:s.title}))];
+  else if(curDoc==='history') chips = [{id:'all',name:'全部规律'},...historySections.map(s=>({id:s.id,name:s.title}))];
+  else chips = [{id:'all',name:'全部专题'},...instSections.map(s=>({id:s.id,name:s.name}))];
+  f.innerHTML = chips.map(c=>`<div class="chip ${c.id===curFilter?'active':''}" data-cat="${c.id}">${c.name}</div>`).join('');
+  f.querySelectorAll('.chip').forEach(el=>el.onclick=()=>{curFilter=el.dataset.cat;renderFilters();routeRender();});
+}
+function routeRender(){
+  if(curDoc==='news') renderNews();
+  else if(curDoc==='impact') renderImpact();
+  else if(curDoc==='history') renderHistory();
+  else renderInst();
+}
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+  t.classList.add('active');
+  curDoc=t.dataset.doc; curFilter='all';
+  renderFilters(); routeRender();
+  window.scrollTo({top:0,behavior:'smooth'});
+});
+document.getElementById('q').addEventListener('input',e=>{query=e.target.value.trim();routeRender();});
+
+renderFilters(); routeRender();
+</script>
+</body>
+</html>
