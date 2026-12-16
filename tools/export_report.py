@@ -66,7 +66,14 @@ def build_sections(only_date=None):
             if a.get("view"):
                 it["view"] = list(a["view"])
             if a.get("level") in LEVELS and a.get("risk_points"):
-                it["risk"] = {"level": a["level"], "points": list(a["risk_points"])}
+                risk = {"level": a["level"], "points": list(a["risk_points"])}
+                if a.get("basis"):
+                    risk["basis"] = a["basis"]
+                if a.get("revision"):
+                    risk["revision"] = a["revision"]
+                if a.get("pattern_key"):
+                    risk["pattern_key"] = a["pattern_key"]
+                it["risk"] = risk
             items.append(it)
         sections.append({"name": SECTION_NAMES[si] if si < len(SECTION_NAMES) else "板块%d" % si,
                          "items": items})

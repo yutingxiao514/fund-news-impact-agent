@@ -206,6 +206,8 @@ main{max-width:1200px;margin:auto;padding:28px 24px 70px;min-height:70vh}
 .risk-points{display:flex;flex-direction:column;gap:9px}
 .rp-item{display:flex;align-items:flex-start;gap:10px;font-size:14px;line-height:1.7;color:#444}
 .rp-item .rp-dot{flex-shrink:0;width:7px;height:7px;border-radius:50%;background:#c53030;margin-top:8px}
+.risk-basis{margin-top:11px;padding-top:11px;border-top:1px dashed #f0d6d6;font-size:13px;line-height:1.7;color:#7a6a6a}
+.risk-basis b{color:#a32d2d;font-weight:700}
 
 /* ---------- 机构观点（仅机构名 + 链接） ---------- */
 .inst-links{margin-top:34px}
@@ -654,14 +656,15 @@ function openDetail(id){
     '<a class="d-open" href="'+esc(item.u)+'" target="_blank" rel="noopener">查看原文 <svg viewBox="0 0 24 24"><path d="M7 17L17 7M8 7h9v9"/></svg></a>'+
     // ③ 观点（分点 2~3 句）
     '<div class="d-block"><div class="d-block-h"><span class="bar"></span><h3>观点</h3><span class="en">/ View</span></div>'+renderView(item)+'</div>';
-  // ④ 风险（等级徽章 + 分条，有风险才写）
+  // ④ 风险（等级徽章 + 风险点 + 文字说明，有风险才写）
   if(risk&&risk.points&&risk.points.length){
+    var basisHtml=risk.basis?'<div class="risk-basis"><b>评级说明：</b>'+esc(risk.basis)+'</div>':'';
     h+='<div class="risk-box">'+
       '<div class="risk-head"><span class="rbar"></span><h3>风险</h3><span class="en">/ Risk</span><span class="rlvl '+esc(risk.level)+'">'+riskLevelText(risk.level)+'</span></div>'+
       '<div class="risk-body">'+
       '<div class="risk-points">'+risk.points.map(function(p){
         return '<div class="rp-item"><span class="rp-dot"></span><span>'+esc(p.text)+'</span></div>';
-      }).join('')+'</div>'+
+      }).join('')+'</div>'+basisHtml+
       '</div></div>';
   }
   // ⑤ 机构观点（仅机构名 + 链接，无则省略）

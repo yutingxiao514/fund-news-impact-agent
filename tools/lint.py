@@ -12,7 +12,7 @@ import argparse, json, re, sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import DB, SCHEMAS, CATS, read_jsonl, all_days, norm_url
+from common import DB, SCHEMAS, CATS, read_jsonl, all_days, norm_url, ROOT
 
 LEVELS = ("high", "mid", "low", "unrated")
 BLACK = ("guba.eastmoney.com", "caifuhao.eastmoney.com", "cls.cn/subject/",
@@ -108,6 +108,16 @@ def main():
     for e in data["events"]:
         if e["event_id"] not in by_event:
             errors.append("[%s] event %s 没有评级记录" % (e["_at"], e["event_id"]))
+
+    # 风险评级：有档位必须有文字风险点；pattern_key 须在规律库中存在
+    hp = json.loads((ROOT / "assets" / "history_patterns.json").read_text(encoding="utf-8"))
+    known_patterns = {p.get("pattern_key") for p in hp.get("patterns", [])}
+    for s in data["assessments"]:
+        pk = s.get("pattern_key")
+        if pk and pk not in known_patterns:
+            errors.append("[%s] %s pattern_key=%r 不在 history_patterns.json" % (s["_at"], s["assessment_id"], pk))
+        if s.get("level") in ("high", "mid", "low") and not str(s.get("basis", "")).strip():
+            warns.append("[%s] %s 已评级但缺少文字说明 basis" % (s["_at"], s["assessment_id"]))
 
     # URL 铁律
     for kind in ("raw_news", "events"):

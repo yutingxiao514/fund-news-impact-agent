@@ -43,6 +43,7 @@ REFRESH_AT = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 state.setdefault("history", []).append({"seq": seq, "dbId": DB_ID, "at": REFRESH_AT,
                                         "note": "按 5 标签重新分类并更新展示产物"})
 json.dump(state, open(STATE_PATH, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+ARCHIVE_COUNT = len(state.get("history", []))  # 累计存档版本数（与页面刷新语义一致）
 # 上一期存档另存快照，避免被覆盖
 prev_path = os.path.join(DBDIR, DATE + ".json")
 if os.path.exists(prev_path) and seq > 2:
@@ -166,7 +167,7 @@ data = {
         "window": WINDOW,
         "dbId": DB_ID,
         "newsCount": news_count,
-        "archiveCount": 1,
+        "archiveCount": ARCHIVE_COUNT,
         "hero": hero,
         "generated": "FundNews 新闻影响分析 Agent",
         "refreshedAt": REFRESH_AT,
@@ -215,13 +216,11 @@ entry = {
 }
 index = [x for x in index if x.get("date") != DATE] + [entry]
 index.sort(key=lambda x: x.get("date", ""))
-data["meta"]["archiveCount"] = len(index)
 with open(idx_path, "w", encoding="utf-8") as f:
     json.dump({"name": "FundNews 新闻数据库索引", "updated": DATE, "issues": index}, f, ensure_ascii=False, indent=2)
-# 同步更新单期存档中的累计期数
 with open(issue_path, "w", encoding="utf-8") as f:
     json.dump(data, f, ensure_ascii=False, indent=2)
-print("Archive index written:", idx_path, "issues =", len(index))
+print("Archive index written:", idx_path, "issues =", len(index), "| archiveCount =", ARCHIVE_COUNT)
 
 # ---- 3. 注入模板生成 HTML ----
 with open(TPL, encoding="utf-8") as f:

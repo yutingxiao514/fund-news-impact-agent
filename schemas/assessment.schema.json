@@ -1,6 +1,6 @@
 {
   "$schema": "local://assessment",
-  "title": "risk_assessment：事件的风险评级卡（可多版本）",
+  "title": "risk_assessment：事件的风险评级（高中低 + 文字说明，可多版本）",
   "type": "object",
   "required": ["assessment_id", "event_id", "date", "level", "view", "assessor", "revision", "reason"],
   "properties": {
@@ -15,7 +15,8 @@
     "revision": {"type": "number"},
     "reason": {"type": "string", "minLength": 2},
     "reason_source": {"enum": ["rule", "manual", "fallback_build", "legacy"]},
-    "score": {"type": "number"},
+    "basis": {"type": "string"},
+    "pattern_key": {"type": "string"},
     "superseded_by": {"type": "string"}
   }
 }

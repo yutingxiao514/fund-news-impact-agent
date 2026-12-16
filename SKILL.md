@@ -84,7 +84,7 @@ agent_created: true
    - **硬性约束**：**每一条进入 `sections` 的新闻都必须产出 `view` 字段，禁止留空**。即便某条是简短快讯、或未进入深度影响分析（无 `impacts` 记录），也必须写出至少 2 句观点（方向 + 一句逻辑），不得以"暂无观点"占位或留空。
    - **数据形态**：`view` 为字符串数组（分点），每条一句话，共 2~3 条。示例：`view: ["主题基金 80% 红线落地，短期中性偏谨慎，主题行情弹性收敛", "本次为 12 年来首次系统性修订，从鼓励规范升级为硬约束", "头部公募相对受益，中小公募与热门赛道受损"]`。
    - **无 depth 分析也要给观点**：对未做三层传导的新闻，观点直接写"一句话方向 + 一句话依据"，来源即新闻原文本身，不依赖 `impacts` 关联。
-3. **风险（Risk）**：分条 + 等级徽章。**有风险才写，无风险不写**；利多/中性事件直接不写风险段，不硬凑"低风险"。风险等级三档（high/mid/low），按「事件方向强度 + 可传导性/波及面 + 时间紧迫度」三维度 + 一票从简归档（详见框架 2.1），判断必须可追溯到事实锚点 + 传导链 + 历史对照。风险点每条一句话（谁 + 什么风险 + 后果）。
+3. **风险（Risk）**：分条 + 等级徽章。**有风险才写，无风险不写**；利多/中性事件直接不写风险段，不硬凑"低风险"。风险等级三档（high/mid/low），按「事件方向强度 + 可传导性/波及面 + 时间紧迫度」三维度综合判断，并配一句话文字说明（评级依据，写入 assessment 的 `basis`，页面展示为「评级说明」），判断必须可追溯到事实锚点 + 传导链 + 历史对照。风险点每条一句话（谁 + 什么风险 + 后果）。
 4. **机构观点（Institutional Views）**：只留「机构名 + 原文链接」，不放观点内容、不放摘要；无则省略。仍须保留反向/冷静视角来源，但仅以链接形式呈现。
 
 传导必须成链：政策/事件 → 中间变量 → 资产/行业/公司，禁止只给结论不给路径（该链用于支撑观点与风险判断，不必逐条在详情页展开）。
@@ -102,7 +102,7 @@ agent_created: true
 1. **默认版式 FundNews**：复制 `assets/fundnews_template.html`，把 `__DATA_JSON__` 占位符替换为完整数据对象，字段：`meta`（date/window/dbId/newsCount/archiveCount/hero）、`sections`（5 标签新闻，每条补 `id`/`cat`/`si`）、`impacts`、`histories`、`institutions`、`method`、`instNotes`。`assets/report_data.example.py` 是完整数据对象模板（`build_fundnews.py` 依赖同名 `report_data` 模块，实跑时按本期检索结果改写该文件）；`assets/build_fundnews.py` 负责补 id（并按日期倒序排序，最新在前）/写存档/替换占位符生成 `fundnews.html`。旧 `interactive_template.html` 仅作兼容备用。数据字段示例见 `references/输出规范.md`。
 2. 页面结构固定：顶部 Logo + 搜索框 + 刷新/关于图标；6 个板块导航（首页 / 宏观政策 / 市场资金 / 行业产业 / 公司主体 / 海外跨境）；首页为「头条 Headlines + 焦点 Focus」双栏；点击新闻标题进详情视图，顺序固定为 **标题 → 事件概括 → 观点（分点）→ 风险（等级徽章 + 分条）→ 机构观点（仅链接，可选）**，历史事件与结果推演不再展示。
    - **观点分点简洁（每条必填）**：详情页的「观点」以 2~3 个短句分点呈现，每条一句话（方向判断 / 逻辑支撑 / 受益受损），不做三段传导链堆叠。`view` 是每条新闻的必填字段，Agent 在 Phase 4 为**每一条新闻**写入，不允许留空；模板 `viewFor(item)` 优先读 `item.view`，仅当旧数据缺失时才从影响分析兜底拼接。
-   - **风险条件化 + 等级徽章**：每条新闻带可选 `risk` 字段（`level`: high/mid/low + `points[]`: 风险点列表）。**有风险才展示「风险」块**，带等级徽章（高风险红/中风险橙/低风险绿）+ 分条风险点；无风险则整块不显示。`risk` 由 Agent 在 Phase 4 按三维度判断规则产出；`build_fundnews.py` 生成时对缺失 `risk` 的新闻按同套规则兜底提取。
+   - **风险条件化 + 等级徽章**：每条新闻带可选 `risk` 字段（`level`: high/mid/low + `points[]`: 风险点列表）。**有风险才展示「风险」块**，带等级徽章（高风险红/中风险橙/低风险绿）+ 分条风险点；无风险则整块不显示。`risk` 由 Agent 在 Phase 4 按三维度判断产出（`level` + `points[]` + 可选 `basis` 文字说明，不使用打分/评分卡）；`build_fundnews.py` 对缺失 `risk` 的旧数据按同套规则兜底提取。
    - **机构观点仅链接**：机构观点只渲染「机构名 + 原文链接」，不放观点内容；无机构观点则省略该区块。
 3. 配色：默认**易方达风格蓝色系**（`--brand:#0b5cab`），涨红跌绿为语义色不改；刷新按钮触发全流程重跑动画并递增存档版本（localStorage）；所有原文链接 `target="_blank"`；页面内搜索实时过滤；统计数字由脚本计算。
 4. **新闻数据库存档**：每期把完整数据写入 `<workspace>/news-digest-output/fundnews-db/<YYYY-MM-DD>.json`，并更新该目录的 `index.json`（对象结构，`issues` 数组按日期排序，兼容重跑）；HTML 内展示存档编号、累计期数，并提供「导出本期数据」按钮。
@@ -149,7 +149,7 @@ agent_created: true
 
 ### assets/（输出用模板与数据）
 - `fundnews_template.html`：FundNews 单页 SPA 模板（6 板块导航 / 头条焦点双栏 / 详情视图「标题→概括→观点分点→风险等级分条→机构观点仅链接」/ 风险条件化 / 存档导出），`__DATA_JSON__` 占位符，供 `build_fundnews.py` 替换。
-- `build_fundnews.py`：补新闻 id、按日期倒序排序、自动为新闻补 `risk` 字段（按三维度规则兜底判断等级）、写本地新闻数据库存档（`fundnews-db/`）、替换占位符生成 `fundnews.html`。
+- `build_fundnews.py`：补新闻 id、按日期倒序排序、对缺失 `risk` 的旧数据按同套规则兜底补 `risk` 字段、写本地新闻数据库存档（`fundnews-db/`）、替换占位符生成 `fundnews.html`。
 - `report_data.example.py`：完整数据对象模板（`NEWS_SECTIONS` / `IMPACT_SECTIONS` / `HISTORY_SECTIONS` / `INST_SECTIONS` / `METHOD_LIST` / `INST_NOTES`），由 Agent 联网检索后填写。`REFRESH_STATS` 必须保留（`{"news":0,"institutions":0,"impacts":0,"histories":0}`），缺失时 `build_fundnews.py` 会直接报错。
 - `refresh_data.example.py`：刷新增量数据模板（`REFRESH_ITEMS` / `REFRESH_INST_GROUPS` / `apply_refresh` 按 URL 去重，5 标签板块下标）。
 - `interactive_template.html`：旧版 4-Tab / 旧 7 维度模板，仅兼容备用；5 标签流程一律用 `fundnews_template.html`。
