@@ -1,0 +1,33 @@
+{
+  "date": "2026-12-16",
+  "generated_at": "2026-12-16T22:04:36",
+  "events_by_cat": {
+    "宏观政策": 6,
+    "市场资金": 6,
+    "行业产业": 6,
+    "公司主体": 6,
+    "海外跨境": 5
+  },
+  "raw_count": 43,
+  "raw_pending_analysis": 0,
+  "tier1_hit": {
+    "amac": true,
+    "csrc": true,
+    "pbc": false
+  },
+  "channels": {
+    "program": {
+      "sources_ok": 0,
+      "sources_fail": [],
+      "candidates": 0
+    },
+    "search": {
+      "configured": false,
+      "queries": 0,
+      "candidates": 0
+    },
+    "ingested_raw": 0,
+    "skipped_dup": 0
+  },
+  "gaps_count": 1
+}

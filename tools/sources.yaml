@@ -1,0 +1,199 @@
+# FundNews 采集源配置（机器可读版，对应 references/来源清单.md）
+# kind: list=列表页锚点抓取 | rss=订阅源 | agent=无稳定 feed，走搜索 API 通道
+version: 1
+updated: "2026-12-16"
+
+blacklist:
+  - guba.eastmoney.com
+  - caifuhao.eastmoney.com
+  - cls.cn/subject/
+  - fundmarket.com.cn/zgyw/
+  - /gundong/
+  - kx-tag-detail
+
+# 关键词过滤：标题/摘要命中任一才收（降低噪音）
+keywords:
+  - 基金
+  - 公募
+  - 私募
+  - 资管
+  - ETF
+  - REIT
+  - 证监会
+  - 基金业协会
+  - 中基协
+  - 交易所
+  - 债市
+  - 国债
+  - 收益率
+  - 逆回购
+  - 央行
+  - 美联储
+  - 加息
+  - 降息
+  - 理财
+  - 券商
+  - 指数
+  - 收盘
+  - 沪指
+  - 港股
+  - 黄金
+  - 汇率
+  - 业绩比较基准
+  - 基金经理
+
+sources:
+  - id: amac
+    name: 中国证券投资基金业协会
+    domain: amac.org.cn
+    tier: 1
+    type: 官网
+    stance: 媒体
+    enabled: true
+    crawl:
+      kind: agent
+      url: https://www.amac.org.cn/xwfb/xhyw/
+
+  - id: csrc
+    name: 中国证监会
+    domain: csrc.gov.cn
+    tier: 1
+    type: 官网
+    stance: 媒体
+    enabled: true
+    crawl:
+      kind: agent
+      url: http://www.csrc.gov.cn/csrc/c100028/common_list.shtml
+
+  - id: pbc
+    name: 中国人民银行
+    domain: pbc.gov.cn
+    tier: 1
+    type: 官网
+    stance: 媒体
+    enabled: true
+    crawl:
+      kind: agent
+      url: http://www.pbc.gov.cn/goutongjiaoliu/113456/113469/index.html
+
+  - id: cs
+    name: 中证网
+    domain: cs.com.cn
+    tier: 2
+    type: 媒体
+    stance: 媒体
+    enabled: true
+    crawl:
+      kind: agent
+      url: https://www.cs.com.cn/tzjj/
+
+  - id: cnstock
+    name: 上海证券报
+    domain: cnstock.com
+    tier: 2
+    type: 媒体
+    stance: 媒体
+    enabled: true
+    crawl:
+      kind: agent
+      url: https://www.cnstock.com/
+
+  - id: stcn
+    name: 证券时报网
+    domain: stcn.com
+    tier: 2
+    type: 媒体
+    stance: 媒体
+    enabled: true
+    crawl:
+      kind: agent
+      url: https://www.stcn.com/
+
+  - id: chnfund
+    name: 中国基金报
+    domain: chnfund.com
+    tier: 2
+    type: 媒体
+    stance: 媒体
+    enabled: true
+    crawl:
+      kind: agent
+      url: https://www.chnfund.com/
+
+  - id: cls
+    name: 财联社
+    domain: cls.cn
+    tier: 2
+    type: 媒体
+    stance: 媒体
+    enabled: true
+    crawl:
+      kind: agent
+      url: https://www.cls.cn/
+
+  - id: eastmoney
+    name: 东方财富网
+    domain: eastmoney.com
+    tier: 3
+    type: 媒体
+    stance: 媒体
+    enabled: true
+    crawl:
+      kind: agent
+      url: https://finance.eastmoney.com/
+
+  - id: jin10
+    name: 金十数据
+    domain: jin10.com
+    tier: 3
+    type: 媒体
+    stance: 媒体
+    enabled: true
+    crawl:
+      kind: agent
+      url: https://xnews.jin10.com/
+
+  - id: sina
+    name: 新浪财经
+    domain: finance.sina.com.cn
+    tier: 3
+    type: 媒体
+    stance: 媒体
+    enabled: true
+    crawl:
+      kind: agent
+      url: https://finance.sina.com.cn/
+
+  - id: cnfin
+    name: 新华财经
+    domain: cnfin.com
+    tier: 2
+    type: 媒体
+    stance: 媒体
+    enabled: true
+    crawl:
+      kind: agent
+      url: https://www.cnfin.com/
+
+# 搜索通道（Agent 检索）每个标签的 query 模板；{date} 由程序替换为 YYYY年MM月DD日
+search_queries:
+  宏观政策:
+    - "证监会 央行 公募基金 监管 新规 {date} 中国基金报"
+    - "中央经济工作会议 降准降息 公募 长期资金 {date}"
+    - "基金业协会 私募 自律规则 行业统计 {date}"
+  市场资金:
+    - "A股 沪指 收盘 成交额 板块 {date}"
+    - "10年期国债收益率 债市 资金面 DR001 {date}"
+    - "ETF 资金净流入 南向资金 {date}"
+  行业产业:
+    - "公募基金 新发 清盘 统计 {date} 中国基金报"
+    - "摊余成本法债基 REITs 扩容 {date}"
+    - "私募 管理规模 注销 {date}"
+  公司主体:
+    - "基金公司 董事长 总经理 变更 {date}"
+    - "证监局 私募 警示函 处罚 {date}"
+    - "基金 清盘 限购 公告 {date}"
+  海外跨境:
+    - "美联储 加息 降息 点阵图 {date}"
+    - "美股 纳斯达克 收盘 {date}"
+    - "黄金 美元指数 全球市场 {date}"

@@ -1,0 +1,15 @@
+{
+  "date": "2026-12-16",
+  "gaps": [
+    {
+      "gap_id": "g-20261216-01",
+      "dim": "多标签",
+      "source": "pbc.gov.cn",
+      "reason": "本期未采集到该一手来源专文",
+      "suggest_query": "中国人民银行 基金 公告 新规 2026-12-16",
+      "impact": "一手事实核验不足，可信度下降",
+      "status": "open"
+    }
+  ],
+  "pending_raw_ids": []
+}

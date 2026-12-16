@@ -1,0 +1,15 @@
+{
+  "schedule": {
+    "enabled": false,
+    "mode": "daily",
+    "time": "08:30",
+    "weekday": "mon",
+    "interval_hours": 6
+  },
+  "window_days": 1,
+  "channels": {
+    "program": true,
+    "search": true
+  },
+  "sources_enabled": {}
+}

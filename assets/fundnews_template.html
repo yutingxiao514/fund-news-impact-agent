@@ -261,6 +261,37 @@ main{max-width:1200px;margin:auto;padding:28px 24px 70px;min-height:70vh}
   main{padding:20px 14px 60px}
   .nav-inner{padding:0 14px}
 }
+/* ---------- 后端增强：对话抽屉 + 采集设置（仅 API 可用时显示） ---------- */
+.api-only{display:none}
+body.api-on .api-only{display:inline-flex}
+.chat-drawer{position:fixed;right:0;top:0;bottom:0;width:380px;max-width:92vw;background:#fff;border-left:1px solid var(--line);box-shadow:-8px 0 30px rgba(0,0,0,.12);transform:translateX(105%);transition:transform .22s;z-index:120;display:flex;flex-direction:column}
+.chat-drawer.open{transform:none}
+.chat-head{display:flex;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid var(--line);font-weight:700}
+.chat-head .ctx{font-size:11px;color:#888;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.chat-head button{border:none;background:none;font-size:22px;cursor:pointer;color:#888}
+.chat-body{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:9px;background:#fafbfc}
+.chat-msg{max-width:88%;padding:9px 12px;border-radius:10px;font-size:13px;line-height:1.65;white-space:pre-wrap;word-break:break-word}
+.chat-msg.bot{background:#fff;border:1px solid var(--line);align-self:flex-start}
+.chat-msg.user{background:var(--brand);color:#fff;align-self:flex-end}
+.chat-msg.sys{align-self:center;font-size:11px;color:#999;background:transparent}
+.chat-foot{display:flex;gap:8px;padding:11px;border-top:1px solid var(--line)}
+.chat-foot input{flex:1;border:1px solid var(--line);border-radius:8px;padding:9px 11px;font-size:13px;outline:none}
+.chat-foot input:focus{border-color:var(--brand)}
+.chat-foot button{background:var(--brand);color:#fff;border:none;border-radius:8px;padding:0 15px;font-size:13px;cursor:pointer}
+.set-modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;align-items:center;justify-content:center;z-index:130}
+.set-modal.open{display:flex}
+.set-box{background:#fff;border-radius:14px;width:520px;max-width:94vw;max-height:88vh;overflow-y:auto;padding:22px 24px}
+.set-box h3{margin:0 0 14px;font-size:17px}
+.set-box .row{display:flex;align-items:center;gap:10px;margin:10px 0;font-size:13px;flex-wrap:wrap}
+.set-box .row label{min-width:92px;color:#555}
+.set-box select,.set-box input[type=number],.set-box input[type=time]{border:1px solid var(--line);border-radius:7px;padding:6px 9px;font-size:13px}
+.set-src{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px;font-size:12px;max-height:150px;overflow-y:auto;border:1px solid #eee;border-radius:8px;padding:9px 11px}
+.set-src label{display:flex;align-items:center;gap:5px;min-width:auto;color:#444}
+.set-actions{display:flex;gap:10px;margin-top:16px}
+.set-actions button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 16px;font-size:13px;cursor:pointer}
+.set-actions button.primary{background:var(--brand);color:#fff;border-color:var(--brand)}
+.set-log{margin-top:12px;font-size:12px;color:#666;background:#f7f8fa;border-radius:8px;padding:9px 11px;max-height:130px;overflow:auto;white-space:pre-wrap;display:none}
+.set-tip{font-size:12px;color:#999}
 </style>
 </head>
 <body>
@@ -280,6 +311,12 @@ main{max-width:1200px;margin:auto;padding:28px 24px 70px;min-height:70vh}
     </button>
     <button class="icon-btn" onclick="showAbout()" title="关于与存档">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+    </button>
+    <button class="icon-btn api-only" id="chatBtn" onclick="toggleChat(true)" title="对话补料与分析（需后端）">
+      <svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-8 8H5l-3 2 1-5a8 8 0 1 1 18-5z"/></svg>
+    </button>
+    <button class="icon-btn api-only" id="setBtn" onclick="openSettings()" title="采集设置与立即采集（需后端）">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1l2-1.5-2-3.4-2.3 1a7 7 0 0 0-1.7-1L14.5 3h-4l-.4 2.6a7 7 0 0 0-1.7 1l-2.3-1-2 3.4L6 10a7 7 0 0 0 0 2l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7 7 0 0 0 1.7-1l2.3 1 2-3.4-2-1.5a7 7 0 0 0 .1-1z"/></svg>
     </button>
   </div>
   <div class="nav-wrap"><div class="nav-inner" id="navInner"></div></div>
@@ -302,6 +339,55 @@ main{max-width:1200px;margin:auto;padding:28px 24px 70px;min-height:70vh}
       <li><b>机构立场</b>：卖方券商、买方基金、评价方立场不同，需交叉验证。</li>
     </ul>
     <p style="font-size:12px;color:#999;border-top:1px solid #eee;padding-top:12px">以上内容基于公开数据和量化分析，仅供参考，不构成投资建议。市场有风险，投资需谨慎。任何投资决策应结合个人风险承受能力、资金状况和投资目标独立判断，必要时咨询持牌专业机构。过往表现不预示未来收益。</p>
+  </div>
+</div>
+
+<!-- 对话抽屉（后端可用时启用） -->
+<div class="chat-drawer" id="chatDrawer">
+  <div class="chat-head">
+    <span>分析助手</span><span class="ctx" id="chatCtx"></span>
+    <button onclick="toggleChat(false)" title="关闭">×</button>
+  </div>
+  <div class="chat-body" id="chatBody">
+    <div class="chat-msg bot">可以直接对我说：<br>· 我漏了一条新闻：贴链接/标题<br>· 本期漏了什么？（缺口清单）<br>· 把这条风险从 mid 改成 high，依据是……</div>
+  </div>
+  <div class="chat-foot">
+    <input id="chatInput" placeholder="补料 / 问缺口 / 改评级…" onkeydown="if(event.key==='Enter')sendChat()">
+    <button onclick="sendChat()">发送</button>
+  </div>
+</div>
+
+<!-- 采集设置弹窗（后端可用时启用） -->
+<div class="set-modal" id="setModal" onclick="if(event.target===this)closeSettings()">
+  <div class="set-box">
+    <h3>采集与分析设置</h3>
+    <div class="row"><label>启用定时采集</label><input type="checkbox" id="setEnabled"></div>
+    <div class="row"><label>频率</label>
+      <select id="setMode" onchange="setModeChange()">
+        <option value="daily">每日</option>
+        <option value="weekly">每周</option>
+        <option value="interval">每隔 N 小时</option>
+      </select>
+      <span id="setTimeWrap">时间 <input type="time" id="setTime" value="08:30"></span>
+      <span id="setWeekWrap" style="display:none">星期
+        <select id="setWeekday"><option value="mon">周一</option><option value="tue">周二</option><option value="wed">周三</option><option value="thu">周四</option><option value="fri">周五</option><option value="sat">周六</option><option value="sun">周日</option></select>
+      </span>
+      <span id="setIntervalWrap" style="display:none">每 <input type="number" id="setInterval" min="1" max="48" value="6" style="width:62px"> 小时</span>
+    </div>
+    <div class="row"><label>时间窗（天）</label><input type="number" id="setWindow" min="1" max="30" value="1" style="width:62px">
+      <span class="set-tip">检索近几天内发布的内容</span></div>
+    <div class="row"><label>采集通道</label>
+      <label style="min-width:auto"><input type="checkbox" id="setChProg"> 程序抓取</label>
+      <label style="min-width:auto"><input type="checkbox" id="setChSearch"> 搜索 API</label>
+    </div>
+    <div class="row" style="align-items:flex-start"><label>来源开关</label><div class="set-src" id="setSources"></div></div>
+    <div class="row"><span class="set-tip" id="setStatus">—</span></div>
+    <div class="set-actions">
+      <button class="primary" onclick="saveSettings()">保存设置</button>
+      <button onclick="runNow()">立即采集并刷新</button>
+      <button onclick="closeSettings()">关闭</button>
+    </div>
+    <div class="set-log" id="setLog"></div>
   </div>
 </div>
 
@@ -636,6 +722,7 @@ function renderHistories(histories){
 }
 
 function openDetail(id){
+  CUR_EVT=id;
   var item=null;
   DB.sections.forEach(function(s){s.items.forEach(function(it){if(it.id===id)item=it})});
   if(!item)return;
@@ -678,6 +765,7 @@ function openDetail(id){
   document.getElementById('detail').scrollTop=0;
 }
 function closeDetail(){
+  CUR_EVT=null;
   document.getElementById('detail').classList.remove('open');
   document.body.style.overflow='';
 }
@@ -759,6 +847,98 @@ function finishRefresh(){
   go('home');
 }
 DB.meta.refreshedAt=DB.meta.refreshedAt||'—';
+
+/* ---------- 后端增强：对话补料 + 采集设置（仅 /api/ping 可用时显示入口） ---------- */
+var API_OK=false, CHAT_HIST=[], CUR_EVT=null;
+function api(path,opts){return fetch(path,opts).then(function(r){if(!r.ok)return r.text().then(function(t){throw new Error(t||('HTTP '+r.status))});return r.json()});}
+function initApi(){
+  api('/api/ping').then(function(d){
+    API_OK=true;window.__PING__=d;document.body.classList.add('api-on');
+    var st=document.getElementById('setStatus');
+    if(st)st.textContent=statusText(d.schedule&&d.schedule.next_run_time);
+  }).catch(function(){});
+}
+function toggleChat(open){
+  var el=document.getElementById('chatDrawer');if(!el)return;
+  if(open){el.classList.add('open');var c=document.getElementById('chatCtx');if(c)c.textContent=CUR_EVT?('当前事件 '+CUR_EVT):'';}
+  else el.classList.remove('open');
+}
+function chatPush(cls,text){
+  var b=document.getElementById('chatBody');if(!b)return null;
+  var d=document.createElement('div');d.className='chat-msg '+cls;d.textContent=text;b.appendChild(d);b.scrollTop=b.scrollHeight;return d;
+}
+function sendChat(){
+  if(!API_OK)return;
+  var inp=document.getElementById('chatInput');var txt=(inp.value||'').trim();if(!txt)return;inp.value='';
+  chatPush('user',txt);
+  var tip=chatPush('sys','分析中…');
+  var hist=CHAT_HIST.slice(-8);
+  api('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:txt,event_id:CUR_EVT,history:hist})}).then(function(r){
+    if(tip)tip.remove();
+    CHAT_HIST.push({role:'user',content:txt});CHAT_HIST.push({role:'assistant',content:r.reply||''});
+    chatPush('bot',r.reply||'（无回复）');
+    if(r.actions&&r.actions.length){
+      var names=r.actions.map(function(a){return a.tool;}).join('、');
+      chatPush('sys','已执行：'+names+(r.mutated?(r.report_updated?' · 报告已刷新（重新打开页面可见）':' · 数据已更新，报告刷新失败'):''));
+    }
+  }).catch(function(e){if(tip)tip.remove();chatPush('sys','请求失败：'+e.message);});
+}
+function statusText(nextRun){
+  var p=window.__PING__||{};
+  return 'LLM：'+(p.llm_configured?'已配置':'未配置')+' · 搜索 API：'+(p.search_configured?'已配置':'未配置')+' · 下次定时：'+(nextRun||'未启用');
+}
+function openSettings(){document.getElementById('setModal').classList.add('open');loadSettings();}
+function closeSettings(){document.getElementById('setModal').classList.remove('open');}
+function setModeChange(){
+  var m=document.getElementById('setMode').value;
+  document.getElementById('setTimeWrap').style.display=(m==='interval')?'none':'inline';
+  document.getElementById('setWeekWrap').style.display=(m==='weekly')?'inline':'none';
+  document.getElementById('setIntervalWrap').style.display=(m==='interval')?'inline':'none';
+}
+function loadSettings(){
+  api('/api/settings').then(function(r){
+    var s=r.settings||{},sc=s.schedule||{};
+    document.getElementById('setEnabled').checked=!!sc.enabled;
+    document.getElementById('setMode').value=sc.mode||'daily';
+    document.getElementById('setTime').value=sc.time||'08:30';
+    document.getElementById('setWeekday').value=sc.weekday||'mon';
+    document.getElementById('setInterval').value=sc.interval_hours||6;
+    document.getElementById('setWindow').value=s.window_days||1;
+    document.getElementById('setChProg').checked=((s.channels||{}).program!==false);
+    document.getElementById('setChSearch').checked=((s.channels||{}).search!==false);
+    setModeChange();
+    var box=document.getElementById('setSources');box.innerHTML='';
+    (r.sources||[]).forEach(function(x){
+      var l=document.createElement('label');var c=document.createElement('input');
+      c.type='checkbox';c.checked=!!x.enabled;c.setAttribute('data-sid',x.id);
+      l.appendChild(c);l.appendChild(document.createTextNode(x.name+'（'+x.domain+'）'));box.appendChild(l);
+    });
+    document.getElementById('setStatus').textContent=statusText((r.schedule_status||{}).next_run_time);
+  }).catch(function(e){document.getElementById('setStatus').textContent='读取设置失败：'+e.message;});
+}
+function saveSettings(){
+  var se={};document.querySelectorAll('#setSources input[data-sid]').forEach(function(c){se[c.getAttribute('data-sid')]=c.checked;});
+  var body={schedule:{enabled:document.getElementById('setEnabled').checked,mode:document.getElementById('setMode').value,time:document.getElementById('setTime').value,weekday:document.getElementById('setWeekday').value,interval_hours:parseInt(document.getElementById('setInterval').value||'6',10)},window_days:parseInt(document.getElementById('setWindow').value||'1',10),channels:{program:document.getElementById('setChProg').checked,search:document.getElementById('setChSearch').checked},sources_enabled:se};
+  api('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){
+    document.getElementById('setStatus').textContent=statusText(r.next_run_time)+'（已保存）';
+  }).catch(function(e){document.getElementById('setStatus').textContent='保存失败：'+e.message;});
+}
+function runNow(){
+  api('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(function(r){
+    var log=document.getElementById('setLog');log.style.display='block';log.textContent='任务已启动：'+r.job_id+' …';
+    var poll=setInterval(function(){
+      api('/api/run/'+r.job_id).then(function(j){
+        if(j.status==='running'){log.textContent='任务运行中：'+r.job_id+' …';return;}
+        clearInterval(poll);
+        var lines=['任务 '+j.status+'（'+j.id+'）'];
+        ((j.result||{}).log||[]).slice(-12).forEach(function(x){lines.push(x);});
+        log.textContent=lines.join('\n');
+      }).catch(function(e){clearInterval(poll);log.textContent='查询任务失败：'+e.message;});
+    },1500);
+  }).catch(function(e){alert('启动失败：'+e.message);});
+}
+initApi();
+
 document.addEventListener('keydown',function(e){if(e.key==='Escape'){closeDetail();hideAbout();document.getElementById('refreshMask').classList.remove('open')}});
 renderNav();renderHome();
 </script>

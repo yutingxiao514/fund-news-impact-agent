@@ -174,6 +174,50 @@ def ingest(payload, date=None, by="agent"):
     return len(new_ev)
 
 
+def ingest_raw(items, date=None, by="agent", notes=""):
+    """只写 raw_news（采集阶段用）：items=[{url,title,summary,source:{name,type,stance}}]。
+
+    幂等：url_hash 已存在则跳过；返回 (新增条数, 跳过条数, 新增 raw_id 列表)。
+    """
+    date = date or datetime.date.today().isoformat()
+    seen = _existing_by_hash()
+    ids = [r["raw_id"] for day in all_days("raw_news")
+           for r in read_jsonl(DB / "raw_news" / (day + ".jsonl"))]
+    now = datetime.datetime.now().strftime("%Y-%m-%dT%H:%M:%S")
+    new, skipped = [], 0
+    for it in items:
+        u = norm_url(it.get("url", ""))
+        if not u:
+            continue
+        h = url_hash(u)
+        if h in seen:
+            skipped += 1
+            continue
+        rid = next_ids("rn", date, ids + [r["raw_id"] for r in new], 1)[0]
+        src = it.get("source") or {}
+        rec = {
+            "raw_id": rid,
+            "url_hash": h,
+            "url": u,
+            "title": (it.get("title") or "").strip()[:200],
+            "summary": (it.get("summary") or it.get("snippet") or "").strip()[:400],
+            "source": {"name": src.get("name") or "未知", "url": u,
+                       "type": src.get("type") or "未知",
+                       "stance": src.get("stance") or "未知",
+                       "primary": True},
+            "published": it.get("published") or "",
+            "captured_at": now,
+            "fetched_by": by,
+            "content_hash": "",
+            "notes": notes,
+        }
+        new.append(rec)
+        seen[h] = rec
+    if new:
+        append_jsonl(DB / "raw_news" / (date + ".jsonl"), new)
+    return len(new), skipped, [r["raw_id"] for r in new]
+
+
 def main():
     ap = argparse.ArgumentParser(description="FundNews 事件入库（幂等追加）")
     ap.add_argument("--payload", required=True, help="payload JSON 路径")
