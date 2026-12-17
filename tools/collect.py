@@ -26,13 +26,13 @@ def _black(url, bl):
 
 
 def collect_program(cfg, settings, date):
-    """程序抓取通道：只抓 crawl.kind in (list, rss) 且启用的源。"""
+    """程序抓取通道：只抓 crawl.kind in (list, rss, json_state) 且启用的源。"""
     kws, bl = cfg["keywords"], cfg["blacklist"]
     items, stats = [], {"sources_ok": 0, "sources_fail": [], "candidates": 0}
     for src in cfg["sources"]:
         if not S.source_enabled(src, settings):
             continue
-        if (src.get("crawl") or {}).get("kind") not in ("list", "rss"):
+        if (src.get("crawl") or {}).get("kind") not in ("list", "rss", "json_state"):
             continue
         try:
             cands = fetch.fetch_source(src)
@@ -43,10 +43,11 @@ def collect_program(cfg, settings, date):
         for c in cands:
             if _black(c["url"], bl) or not _hit_any(c["title"], kws):
                 continue
-            items.append({"url": c["url"], "title": c["title"], "summary": "",
+            items.append({"url": c["url"], "title": c["title"],
+                          "summary": c.get("summary") or "",
                           "source": {"name": src["name"], "type": src.get("type", "媒体"),
                                      "stance": src.get("stance", "媒体")},
-                          "published": date})
+                          "published": c.get("published") or date})
     stats["candidates"] = len(items)
     return items, stats
 
@@ -90,7 +91,7 @@ def collect_search(cfg, settings, date):
 
 def build_coverage(cfg, settings, date, stats):
     """算 5 标签覆盖矩阵 + 缺口清单，写 db/coverage 与 db/gaps。"""
-    events = read_jsonl(DB / "events" / (date + ".jsonl"))
+    events = [e for e in read_jsonl(DB / "events" / (date + ".jsonl")) if not e.get("merged_into")]
     raws = read_jsonl(DB / "raw_news" / (date + ".jsonl"))
     referenced = set()
     for day in all_days("events"):

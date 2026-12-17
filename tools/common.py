@@ -12,6 +12,25 @@ DB = Path(os.environ.get("FUNDNEWS_DB") or (ROOT / "db"))
 ASSETS = ROOT / "assets"
 SCHEMAS = ROOT / "schemas"
 
+
+def load_env(path=None):
+    """极简 .env 加载（KEY=VALUE），已有环境变量不覆盖。供 tools/ 与 server/ 共用，
+    保证命令行直接运行 collect.py/analyze.py 时也能读到 DEEPSEEK_API_KEY、SEARCH_API_KEY。"""
+    p = Path(path) if path else (ROOT / ".env")
+    if not p.exists():
+        return
+    for line in p.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        k, v = k.strip(), v.strip().strip('"').strip("'")
+        if k and v and k not in os.environ:
+            os.environ[k] = v
+
+
+load_env()
+
 CATS = ["宏观政策", "市场资金", "行业产业", "公司主体", "海外跨境"]
 CAT_CODES = ["MACRO", "MARKET", "INDUSTRY", "COMPANY", "OVERSEAS"]
 SECTION_NAMES = ["一、宏观政策", "二、市场资金", "三、行业产业", "四、公司主体", "五、海外跨境"]

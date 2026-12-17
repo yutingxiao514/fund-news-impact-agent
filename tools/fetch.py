@@ -51,6 +51,49 @@ def fetch_page(url, timeout=15):
         return _decode(r.content, r.headers)
 
 
+_TITLE_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.S | re.I)
+_META_DESC_1 = re.compile(r'<meta[^>]+name=["\']description["\'][^>]*?content=["\']([^"\']*)["\']', re.I)
+_META_DESC_2 = re.compile(r'<meta[^>]+content=["\']([^"\']*)["\'][^>]*?name=["\']description["\']', re.I)
+_DROP_TAG_RE = re.compile(r"<script\b.*?</script>|<style\b.*?</style>|<!--.*?-->", re.S | re.I)
+_ANY_TAG_RE = re.compile(r"<[^>]+>", re.S)
+
+
+def _plain(s):
+    import html as _html
+    s = _ANY_TAG_RE.sub(" ", s or "")
+    s = _html.unescape(s)
+    return " ".join(s.split())
+
+
+def fetch_page_meta(url, timeout=15, max_chars=1500):
+    """抓单个新闻页面并抽取标题/描述/正文文本（不落库，用于对话核实与未收录分析）。
+    返回 {ok, status, page_title, description, text, error}。"""
+    import httpx
+    out = {"ok": False, "status": 0, "page_title": "", "description": "", "text": "", "error": ""}
+    try:
+        with httpx.Client(follow_redirects=True, timeout=timeout, headers={"User-Agent": UA}) as c:
+            r = c.get(url)
+            out["status"] = r.status_code
+            if r.status_code >= 400:
+                out["error"] = "HTTP %d" % r.status_code
+                return out
+            html = _decode(r.content, r.headers)
+    except Exception as e:
+        out["error"] = str(e)[:160]
+        return out
+    m = _TITLE_RE.search(html)
+    if m:
+        out["page_title"] = _plain(m.group(1))[:200]
+    m = _META_DESC_1.search(html) or _META_DESC_2.search(html)
+    if m:
+        out["description"] = _plain(m.group(1))[:200]
+    body = _DROP_TAG_RE.sub(" ", html)
+    body = _plain(body)
+    out["text"] = body[:max_chars]
+    out["ok"] = bool(out["page_title"] or out["text"])
+    return out
+
+
 def parse_list(html, base_url, domain=None, include=None, exclude=None, limit=60):
     p = _AnchorParser()
     p.feed(html)
@@ -105,15 +148,54 @@ def parse_rss(xml_text, limit=60):
     return out
 
 
+def parse_json_state(html, var="initialData", base=None, limit=50):
+    """解析页面内嵌状态 JSON（形如 var initialData = [ {...}, ... ];）。
+    返回 [{title, url, summary, published}]；用于前端渲染列表的站点（如中国基金报）。
+    字段兼容：title、detailUrl/url、summary、publishedTime、external（external=true 跳过）。"""
+    import json as _json
+    m = re.search(r"var\s+%s\s*=\s*(\[.*?\])\s*;" % re.escape(var), html, re.S)
+    if not m:
+        return []
+    try:
+        arr = _json.loads(m.group(1))
+    except ValueError:
+        return []
+    out = []
+    for x in arr:
+        if not isinstance(x, dict) or x.get("external") is True:
+            continue
+        title = str(x.get("title") or "").strip()
+        u = str(x.get("detailUrl") or x.get("url") or "").strip()
+        if not title or not u:
+            continue
+        if base and u.startswith("/"):
+            u = base.rstrip("/") + u
+        out.append({"title": title, "url": u,
+                    "summary": str(x.get("summary") or "").strip(),
+                    "published": str(x.get("publishedTime") or "").strip()})
+        if len(out) >= limit:
+            break
+    return out
+
+
 def fetch_source(src, limit=40):
-    """按 sources.yaml 的 crawl 配置抓一个源；返回候选列表。失败抛异常由上层记录。"""
+    """按 sources.yaml 的 crawl 配置抓一个源；返回候选列表。失败抛异常由上层记录。
+    kind=list：<a> 锚点列表；kind=rss：订阅源；kind=json_state：页面内嵌 JSON（var <json_var> = [...]）。"""
     crawl = src.get("crawl") or {}
     kind = crawl.get("kind")
     url = crawl.get("url")
-    if kind not in ("list", "rss") or not url:
+    try:
+        limit = int(crawl.get("limit") or limit)
+    except (TypeError, ValueError):
+        pass
+    if not url or kind not in ("list", "rss", "json_state"):
         return []
     text = fetch_page(url)
     if kind == "rss":
         return parse_rss(text, limit=limit)
+    if kind == "json_state":
+        base = crawl.get("base") or ("https://" + (src.get("domain") or ""))
+        return parse_json_state(text, var=crawl.get("json_var") or "initialData",
+                                base=base, limit=limit)
     return parse_list(text, url, domain=src.get("domain"),
                       include=crawl.get("include"), exclude=crawl.get("exclude"), limit=limit)

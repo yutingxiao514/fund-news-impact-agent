@@ -1,5 +1,5 @@
 # FundNews 采集源配置（机器可读版，对应 references/来源清单.md）
-# kind: list=列表页锚点抓取 | rss=订阅源 | agent=无稳定 feed，走搜索 API 通道
+# kind: list=列表页锚点抓取 | rss=订阅源 | json_state=页面内嵌 JSON（var <json_var> = [...]）| agent=无稳定 feed，走搜索 API 通道
 version: 1
 updated: "2026-12-16"
 
@@ -41,6 +41,17 @@ keywords:
   - 汇率
   - 业绩比较基准
   - 基金经理
+  - 日股
+  - 韩股
+  - 日韩股市
+  - 日韩市场
+  - 人工智能
+  - 具身智能
+  - 退休
+  - 期货
+  - 欧洲
+  - 芯片
+  - 美国
 
 sources:
   - id: amac
@@ -117,8 +128,11 @@ sources:
     stance: 媒体
     enabled: true
     crawl:
-      kind: agent
-      url: https://www.chnfund.com/
+      kind: json_state            # 页面内嵌 var initialData = [...]（前端渲染列表）
+      url: https://www.chnfund.com/article/newest
+      json_var: initialData
+      base: https://www.chnfund.com
+      limit: 50
 
   - id: cls
     name: 财联社
@@ -184,16 +198,20 @@ search_queries:
   市场资金:
     - "A股 沪指 收盘 成交额 板块 {date}"
     - "10年期国债收益率 债市 资金面 DR001 {date}"
-    - "ETF 资金净流入 南向资金 {date}"
+    - "ETF 资金净流入 南向资金 震荡 反弹 {date}"
   行业产业:
     - "公募基金 新发 清盘 统计 {date} 中国基金报"
     - "摊余成本法债基 REITs 扩容 {date}"
     - "私募 管理规模 注销 {date}"
+    - "半导体 新能源 医药 AI 行业 供需 产销 景气 {date}"
+    
   公司主体:
-    - "基金公司 董事长 总经理 变更 {date}"
+    - "基金公司 董事长 总经理 变更 退休 {date}"
     - "证监局 私募 警示函 处罚 {date}"
     - "基金 清盘 限购 公告 {date}"
   海外跨境:
     - "美联储 加息 降息 点阵图 {date}"
     - "美股 纳斯达克 收盘 {date}"
     - "黄金 美元指数 全球市场 {date}"
+    - "日股 韩股 日韩市场 日韩股市 {date}"
+    - "欧洲央行 日央行 海外经济数据 CPI 非农 地缘经济 {日期}"

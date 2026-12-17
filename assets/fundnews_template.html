@@ -349,10 +349,10 @@ body.api-on .api-only{display:inline-flex}
     <button onclick="toggleChat(false)" title="关闭">×</button>
   </div>
   <div class="chat-body" id="chatBody">
-    <div class="chat-msg bot">可以直接对我说：<br>· 我漏了一条新闻：贴链接/标题<br>· 本期漏了什么？（缺口清单）<br>· 把这条风险从 mid 改成 high，依据是……</div>
+    <div class="chat-msg bot">可以直接对我说：<br>· 问网页没收录的新闻/事件：我会检索并分析（不自动入库）<br>· 补充新闻：请提供「标题 + 链接」，我会先核实真实性，再分析并加入对应板块<br>· 本期漏了什么？（缺口清单）<br>· 把这条风险从 mid 改成 high，依据是……</div>
   </div>
   <div class="chat-foot">
-    <input id="chatInput" placeholder="补料 / 问缺口 / 改评级…" onkeydown="if(event.key==='Enter')sendChat()">
+    <input id="chatInput" placeholder="问未收录的新闻 / 提供标题+链接补充…" onkeydown="if(event.key==='Enter')sendChat()">
     <button onclick="sendChat()">发送</button>
   </div>
 </div>
@@ -607,7 +607,7 @@ function renderHome(){
 
   var h='<div class="home-grid"><div class="head-col">'+
     '<div class="section-head"><h2>头条</h2><span class="en">/ Headlines</span></div>'+
-    '<div class="hero-tag">'+esc(heroItem.cat)+' · 本周最重要事件</div>'+
+    '<div class="hero-tag">'+esc(heroItem.cat)+' · 本周重要事件</div>'+
     '<div class="hero-title" onclick="openDetail(\''+heroItem.id+'\')">'+esc(heroItem.t)+'</div>'+
     '<div class="hero-meta">'+esc(heroItem.d)+'　·　'+heroItem.src.map(function(x){return esc(x.n)}).join(' / ')+'</div>'+
     '<div class="hero-summary">'+esc(heroItem.s)+'</div>'+
@@ -879,7 +879,9 @@ function sendChat(){
     chatPush('bot',r.reply||'（无回复）');
     if(r.actions&&r.actions.length){
       var names=r.actions.map(function(a){return a.tool;}).join('、');
-      chatPush('sys','已执行：'+names+(r.mutated?(r.report_updated?' · 报告已刷新（重新打开页面可见）':' · 数据已更新，报告刷新失败'):''));
+      var addRes=r.actions.filter(function(a){return a.tool==='add_raw'&&a.result&&a.result.written&&a.result.cat;})[0];
+      var catInfo=addRes?(' · 已加入「'+addRes.result.cat+'」板块'):'';
+      chatPush('sys','已执行：'+names+catInfo+(r.mutated?(r.report_updated?' · 报告已刷新（重新打开页面可见）':' · 数据已更新，报告刷新失败'):''));
     }
   }).catch(function(e){if(tip)tip.remove();chatPush('sys','请求失败：'+e.message);});
 }

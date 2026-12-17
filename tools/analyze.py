@@ -61,10 +61,11 @@ def _existing_ids(kind):
     return out
 
 
-def analyze_one(raw, date, allow_merge=True):
+def analyze_one(raw, date, allow_merge=True, cat_override=None, force_review=False):
     """分析一条 raw。返回统一 dict：
-    {"status":"merged"|"created", "event_id","title","cat","level","view","risk_points","basis","reason"}
-    合并时沿用目标事件的评级与观点（不新建）。"""
+    {"status":"merged"|"created", "event_id","title","cat","llm_cat","level","view","risk_points","basis","reason"}
+    cat_override：用户指定板块（5 标签之一）时覆盖自动分类；llm_cat 始终记录自动分类结果。
+    force_review：强制标记 need_review（如未核实链接经用户确认后录入）。"""
     user = "来源：%s\n标题：%s\n摘要/片段：%s\n日期：%s" % (
         (raw.get("source") or {}).get("name", "未知"), raw.get("title", ""),
         raw.get("summary", "") or "（无摘要，仅标题）", raw.get("published") or date)
@@ -72,6 +73,9 @@ def analyze_one(raw, date, allow_merge=True):
     cat = d.get("cat")
     if cat not in CATS:
         raise ValueError("LLM 返回非法 cat=%r" % cat)
+    llm_cat = cat
+    if cat_override in CATS:
+        cat = cat_override
     view = [str(x).strip() for x in (d.get("view") or []) if str(x).strip()]
     if not (2 <= len(view) <= 3):
         raise ValueError("view 需 2~3 句，实际 %d" % len(view))
@@ -100,6 +104,7 @@ def analyze_one(raw, date, allow_merge=True):
                     return {
                         "status": "merged", "event_id": target["event_id"],
                         "title": target.get("title", ""), "cat": target.get("cat", ""),
+                        "llm_cat": llm_cat,
                         "level": old.get("level", "unrated"), "view": old.get("view") or [],
                         "risk_points": old.get("risk_points") or [],
                         "basis": old.get("basis", ""),
@@ -120,7 +125,7 @@ def analyze_one(raw, date, allow_merge=True):
         "date_label": d.get("date_label") or today[5:].replace("-", "月") + "日",
         "member_raw_ids": [raw["raw_id"]],
         "merge_reason": "auto: 单条 raw 独立事件（analyze.py）",
-        "series_id": "", "need_review": bool(d.get("need_review", False)),
+        "series_id": "", "need_review": bool(d.get("need_review", False)) or bool(force_review),
     }
     asm = {
         "assessment_id": aid, "event_id": eid, "date": date, "level": level,
@@ -134,8 +139,9 @@ def analyze_one(raw, date, allow_merge=True):
     append_jsonl(DB / "events" / (date + ".jsonl"), [ev])
     append_jsonl(DB / "assessments" / (date + ".jsonl"), [asm])
     return {"status": "created", "event_id": eid, "title": ev["title"], "cat": cat,
+            "llm_cat": llm_cat,
             "level": level, "view": view, "risk_points": asm["risk_points"], "basis": basis,
-            "reason": ""}
+            "reason": "", "need_review": ev["need_review"]}
 
 
 def _latest_assessment(event_id):
@@ -152,7 +158,7 @@ def _latest_assessment(event_id):
 def main():
     ap = argparse.ArgumentParser(description="待分析 raw → events/assessments（LLM，含聚类合并）")
     ap.add_argument("--date", default=datetime.date.today().isoformat())
-    ap.add_argument("--limit", type=int, default=30)
+    ap.add_argument("--limit", type=int, default=0, help="最多分析多少条；0=不限（默认一次处理完当日全部待分析 raw）")
     ap.add_argument("--no-merge", action="store_true", help="只分析不做同事件合并")
     a = ap.parse_args()
 
@@ -163,8 +169,10 @@ def main():
     if not llm.available():
         print("!! 未配置 DEEPSEEK_API_KEY，跳过自动分析；待分析 raw=%d 条（在 .env 填写后重试）" % len(raws))
         return
+    todo = raws if a.limit <= 0 else raws[:a.limit]
+    print("待分析 raw=%d 条，本轮处理 %d 条" % (len(raws), len(todo)))
     ok = merged = fail = 0
-    for r in raws[:a.limit]:
+    for r in todo:
         try:
             res = analyze_one(r, a.date, allow_merge=not a.no_merge)
             ok += 1
