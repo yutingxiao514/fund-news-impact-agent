@@ -117,10 +117,11 @@ def tool_add_raw(args):
         return {"raw_id": raw["raw_id"], "note": "已写入 raw_news；未配置 DEEPSEEK_API_KEY，暂未自动分析"}
     import analyze
     try:
-        ev, asm = analyze.analyze_one(raw, date)
-        return {"event_id": ev["event_id"], "title": ev["title"], "cat": ev["cat"],
-                "level": asm["level"], "view": asm["view"], "risk_points": asm["risk_points"],
-                "basis": asm.get("basis", ""), "new_raw": n}
+        res = analyze.analyze_one(raw, date)
+        return {"event_id": res["event_id"], "title": res["title"], "cat": res["cat"],
+                "level": res["level"], "view": res["view"], "risk_points": res["risk_points"],
+                "basis": res.get("basis", ""), "status": res.get("status", "created"),
+                "merge_reason": res.get("reason", ""), "new_raw": n}
     except Exception as e:
         return {"raw_id": raw["raw_id"], "error": "已入库但自动分析失败：%s" % e}
 

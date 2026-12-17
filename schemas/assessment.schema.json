@@ -14,7 +14,7 @@
     "assessor": {"enum": ["agent", "user", "agent-legacy"]},
     "revision": {"type": "number"},
     "reason": {"type": "string", "minLength": 2},
-    "reason_source": {"enum": ["rule", "manual", "fallback_build", "legacy"]},
+    "reason_source": {"enum": ["rule", "manual", "llm", "fallback_build", "legacy"]},
     "basis": {"type": "string"},
     "pattern_key": {"type": "string"},
     "superseded_by": {"type": "string"}

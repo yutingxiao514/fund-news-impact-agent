@@ -60,7 +60,7 @@ def collect_search(cfg, settings, date):
     dom2src = {s["domain"]: s for s in cfg["sources"]}
     y, m, d = date.split("-")
     dstr = "%s年%d月%d日" % (y, int(m), int(d))
-    days = max(1, int(settings.get("window_days") or 1)) * 3
+    days = S.effective_window(settings)  # 窗口口径：未启用定时采集=7天，启用=settings.window_days
     items = []
     for cat, queries in (cfg.get("search_queries") or {}).items():
         for q in queries:
@@ -131,6 +131,7 @@ def build_coverage(cfg, settings, date, stats):
     cov = {
         "date": date,
         "generated_at": datetime.datetime.now().isoformat(timespec="seconds"),
+        "window_days": S.effective_window(settings),
         "events_by_cat": by_cat,
         "raw_count": len(raws),
         "raw_pending_analysis": len(pending),

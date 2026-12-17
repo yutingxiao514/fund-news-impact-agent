@@ -1,48 +1,73 @@
 # -*- coding: utf-8 -*-
 """从 db/ 导出渲染视图 assets/report_data_generated.py。
 
-原则：库是真相源，报告是视图。本脚本只读 db，不改库。
+原则：库是真相源，报告是视图。本脚本只读 db 事件/评级，只写导出视图与 db/meta.json。
+
+窗口口径（与 tools/sources.effective_window 一致）：
+    未启用定时采集 → 默认近 7 天（含今天）；启用定时采集 → 按 settings.window_days。
+事件纳入条件：事件日期或其任一成员 raw 的日期落在 [start, end] 窗口内。
 
 用法：
-    py -3 tools/export_report.py                 # 导出库中全部日期
-    py -3 tools/export_report.py --date 2026-12-16
+    py -3 tools/export_report.py                        # 今天为窗口终点，天数按设置
+    py -3 tools/export_report.py --date 2026-12-17 --window-days 7
 """
-import argparse, sys
+import argparse, datetime, sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "assets"))
 from common import (DB, ASSETS, SECTION_NAMES, read_jsonl, all_days,
-                    load_meta, py_literal)
+                    load_meta, save_meta, py_literal)
+import sources as S
 
 LEVELS = ("high", "mid", "low")
 
 
-def load_all(kind, only_date=None):
+def load_raw_index():
+    """全量载入 raw_news：返回 (raw_id->记录, raw_id->所在日期分片)。"""
+    raws, day_of = {}, {}
+    for day in all_days("raw_news"):
+        for r in read_jsonl(DB / "raw_news" / (day + ".jsonl")):
+            raws[r["raw_id"]] = r
+            day_of[r["raw_id"]] = day
+    return raws, day_of
+
+
+def load_events_in_window(start, end, day_of):
+    """窗口内事件：事件自身 date 或其任一成员 raw 的日期落在 [start, end]。"""
     out = []
-    for day in all_days(kind):
-        if only_date and day != only_date:
-            continue
-        out += read_jsonl(DB / kind / (day + ".jsonl"))
+    for day in all_days("events"):
+        for e in read_jsonl(DB / "events" / (day + ".jsonl")):
+            if e.get("merged_into"):
+                continue  # 已被并入其他事件的重复条目，不出现在报告
+            days = {e.get("date") or day}
+            for rid in (e.get("member_raw_ids") or []):
+                if rid in day_of:
+                    days.add(day_of[rid])
+            if any(start <= d <= end for d in days):
+                out.append(e)
     return out
 
 
-def latest_assessments(only_date=None):
-    """每个 event 取 revision 最大的评估（未被 superseded 覆盖）。"""
+def latest_assessments(event_ids=None):
+    """每个 event 取 revision 最大的评估（未被 superseded 覆盖），跨全部日期。"""
     best = {}
-    for a in load_all("assessments", only_date):
-        if a.get("superseded_by"):
-            continue
-        cur = best.get(a["event_id"])
-        if cur is None or a.get("revision", 1) >= cur.get("revision", 1):
-            best[a["event_id"]] = a
+    for day in all_days("assessments"):
+        for a in read_jsonl(DB / "assessments" / (day + ".jsonl")):
+            if event_ids is not None and a.get("event_id") not in event_ids:
+                continue
+            if a.get("superseded_by"):
+                continue
+            cur = best.get(a["event_id"])
+            if cur is None or a.get("revision", 1) >= cur.get("revision", 1):
+                best[a["event_id"]] = a
     return best
 
 
-def build_sections(only_date=None):
-    events = load_all("events", only_date)
-    raws = {r["raw_id"]: r for r in load_all("raw_news", only_date)}
-    asmt = latest_assessments(only_date)
+def build_sections(start, end):
+    raws, day_of = load_raw_index()
+    events = load_events_in_window(start, end, day_of)
+    asmt = latest_assessments({e["event_id"] for e in events})
 
     buckets = {i: [] for i in range(len(SECTION_NAMES))}
     for e in events:
@@ -80,23 +105,28 @@ def build_sections(only_date=None):
 
     missing = [s["name"] for s in sections if not s["items"]]
     if missing:
-        print("!! 警告：以下板块无事件，页面导航会缺项：%s" % "、".join(missing))
+        print("!! 警告：以下板块在窗口内无事件，页面导航会缺项：%s" % "、".join(missing))
     return sections
 
 
 def main():
     ap = argparse.ArgumentParser(description="db -> report_data_generated.py")
-    ap.add_argument("--date", help="只导出某一天（默认全部）")
+    ap.add_argument("--date", help="窗口终点日期 YYYY-MM-DD（默认今天）")
+    ap.add_argument("--window-days", type=int, help="窗口天数（默认按 settings：未启用定时采集=7）")
     ap.add_argument("--out", default=str(ASSETS / "report_data_generated.py"))
     a = ap.parse_args()
 
-    sections = build_sections(a.date)
-    if not sections:
-        raise SystemExit("!! 库中没有任何事件，拒绝生成空视图")
+    settings = S.load_settings()
+    target = a.date or datetime.date.today().isoformat()
+    days = int(a.window_days) if a.window_days else S.effective_window(settings)
+    days = max(1, min(30, days))
+    start, end = S.window_range(target, days)
+    window_label = "%s 至 %s" % (start, end)
 
-    meta = load_meta()
-    date = a.date or meta.get("date") or ""
-    window = meta.get("window") or ""
+    sections = build_sections(start, end)
+    n_news = sum(len(s["items"]) for s in sections)
+    if n_news == 0:
+        raise SystemExit("!! 窗口 %s（%d 天）内没有任何事件，拒绝生成空视图" % (window_label, days))
 
     try:
         import analysis_data as A
@@ -107,7 +137,6 @@ def main():
     except Exception:
         impact_n = hist_n = inst_n = 0
 
-    n_news = sum(len(s["items"]) for s in sections)
     body = []
     body.append("# -*- coding: utf-8 -*-")
     body.append("# 本文件由 tools/export_report.py 从 db/ 自动生成，请勿手改；")
@@ -119,13 +148,30 @@ def main():
     body.append('REFRESH_STATS = {"news": %d, "institutions": %d, "impacts": %d, "histories": %d}'
                 % (n_news, inst_n, impact_n, hist_n))
     body.append("")
-    body.append('DATE = %r' % date)
-    body.append('WINDOW = %r' % window)
+    body.append('DATE = %r' % end)
+    body.append('WINDOW = %r' % window_label)
+    body.append('WINDOW_DAYS = %d' % days)
+    body.append('WINDOW_START = %r' % start)
+    body.append('WINDOW_END = %r' % end)
     body.append("")
 
     out = Path(a.out)
     out.write_text("\n".join(body), encoding="utf-8")
-    print("已生成视图：%s（news=%d sections=%d）" % (out, n_news, len(sections)))
+
+    # 同步 db/meta.json：其他脚本/接口（/api/ping 等）从这里读最近日期与窗口
+    meta = load_meta()
+    meta.update({
+        "date": end,
+        "window": window_label,
+        "window_days": days,
+        "window_start": start,
+        "window_end": end,
+        "updated_at": datetime.datetime.now().isoformat(timespec="seconds"),
+    })
+    save_meta(meta)
+
+    print("已生成视图：%s（窗口 %s，%d 天；news=%d sections=%d）"
+          % (out, window_label, days, n_news, len(sections)))
 
 
 if __name__ == "__main__":

@@ -23,12 +23,15 @@ else:
     except ImportError:
         import report_data as D
 
-DATE = (getattr(D, "DATE", None)
-        or os.environ.get("FUNDNEWS_DATE")
+DATE = (os.environ.get("FUNDNEWS_DATE")
+        or getattr(D, "DATE", None)
         or datetime.date.today().strftime("%Y-%m-%d"))
-WINDOW = (getattr(D, "WINDOW", None)
-          or os.environ.get("FUNDNEWS_WINDOW")
+WINDOW = (os.environ.get("FUNDNEWS_WINDOW")
+          or getattr(D, "WINDOW", None)
           or "近一周")
+WINDOW_DAYS = getattr(D, "WINDOW_DAYS", None)
+WINDOW_START = getattr(D, "WINDOW_START", None)
+WINDOW_END = getattr(D, "WINDOW_END", None)
 
 # ---- 重新爬取计数：每次实跑递增存档版本并保留上一期快照 ----
 STATE_PATH = os.path.join(BASE, "refresh_state.json")
@@ -165,6 +168,9 @@ data = {
         "brand": "FundNews",
         "date": DATE,
         "window": WINDOW,
+        "windowDays": WINDOW_DAYS,
+        "windowStart": WINDOW_START,
+        "windowEnd": WINDOW_END,
         "dbId": DB_ID,
         "newsCount": news_count,
         "archiveCount": ARCHIVE_COUNT,
@@ -185,14 +191,14 @@ data = {
     "instNotes": D.INST_NOTES,
 }
 
-# ---- 1. 写入单期存档 ----
+# ---- 1. 写入单期存档（按天命名：一期一个日期文件，不同日期互不覆盖）----
 os.makedirs(DBDIR, exist_ok=True)
 issue_path = os.path.join(DBDIR, DATE + ".json")
 with open(issue_path, "w", encoding="utf-8") as f:
     json.dump(data, f, ensure_ascii=False, indent=2)
 print("Archive issue written:", issue_path)
 
-# ---- 2. 更新总索引（多期累加，按日期排序）----
+# ---- 2. 更新总索引（按日期追加/更新当天条目，保留历史各期）----
 idx_path = os.path.join(DBDIR, "index.json")
 index = []
 if os.path.exists(idx_path):
@@ -209,6 +215,10 @@ entry = {
     "date": DATE,
     "dbId": DB_ID,
     "file": DATE + ".json",
+    "window": WINDOW,
+    "windowDays": WINDOW_DAYS,
+    "windowStart": WINDOW_START,
+    "windowEnd": WINDOW_END,
     "newsCount": news_count,
     "impactEvents": len(D.IMPACT_SECTIONS),
     "historyPatterns": len(D.HISTORY_SECTIONS),
@@ -217,7 +227,8 @@ entry = {
 index = [x for x in index if x.get("date") != DATE] + [entry]
 index.sort(key=lambda x: x.get("date", ""))
 with open(idx_path, "w", encoding="utf-8") as f:
-    json.dump({"name": "FundNews 新闻数据库索引", "updated": DATE, "issues": index}, f, ensure_ascii=False, indent=2)
+    json.dump({"name": "FundNews 新闻数据库索引", "updated": max(x.get("date", "") for x in index),
+               "issues": index}, f, ensure_ascii=False, indent=2)
 with open(issue_path, "w", encoding="utf-8") as f:
     json.dump(data, f, ensure_ascii=False, indent=2)
 print("Archive index written:", idx_path, "issues =", len(index), "| archiveCount =", ARCHIVE_COUNT)

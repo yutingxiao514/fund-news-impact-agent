@@ -6,7 +6,7 @@
     "weekday": "mon",
     "interval_hours": 6
   },
-  "window_days": 1,
+  "window_days": 7,
   "channels": {
     "program": true,
     "search": true

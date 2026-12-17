@@ -38,7 +38,7 @@ def run_pipeline(date=None, skip_collect=False, skip_analyze=False):
         ok &= _run([sys.executable, str(TOOLS / "collect.py"), "--date", date], log) == 0
     if not skip_analyze:
         _run([sys.executable, str(TOOLS / "analyze.py"), "--date", date], log)
-    ok &= _run([sys.executable, str(ROOT / "run.py"), "--rebuild"], log) == 0
+    ok &= _run([sys.executable, str(ROOT / "run.py"), "--rebuild", "--date", date], log) == 0
     LOGS.mkdir(exist_ok=True)
     (LOGS / "pipeline.log").write_text("\n".join(log[-200:]), encoding="utf-8")
     return {"ok": ok, "date": date, "log": log}

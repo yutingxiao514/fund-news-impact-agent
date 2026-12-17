@@ -361,7 +361,7 @@ body.api-on .api-only{display:inline-flex}
 <div class="set-modal" id="setModal" onclick="if(event.target===this)closeSettings()">
   <div class="set-box">
     <h3>采集与分析设置</h3>
-    <div class="row"><label>启用定时采集</label><input type="checkbox" id="setEnabled"></div>
+    <div class="row"><label>启用定时采集</label><input type="checkbox" id="setEnabled" onchange="setWindowState()"></div>
     <div class="row"><label>频率</label>
       <select id="setMode" onchange="setModeChange()">
         <option value="daily">每日</option>
@@ -374,8 +374,8 @@ body.api-on .api-only{display:inline-flex}
       </span>
       <span id="setIntervalWrap" style="display:none">每 <input type="number" id="setInterval" min="1" max="48" value="6" style="width:62px"> 小时</span>
     </div>
-    <div class="row"><label>时间窗（天）</label><input type="number" id="setWindow" min="1" max="30" value="1" style="width:62px">
-      <span class="set-tip">检索近几天内发布的内容</span></div>
+    <div class="row"><label>时间窗（天）</label><input type="number" id="setWindow" min="1" max="30" value="7" style="width:62px">
+      <span class="set-tip" id="setWindowTip">未启用定时采集时默认按近一周（7 天）采集与展示</span></div>
     <div class="row"><label>采集通道</label>
       <label style="min-width:auto"><input type="checkbox" id="setChProg"> 程序抓取</label>
       <label style="min-width:auto"><input type="checkbox" id="setChSearch"> 搜索 API</label>
@@ -568,7 +568,7 @@ function renderNav(){
   var h=NAVS.map(function(n){
     return '<button class="nav-btn '+(state.view===n.k?'active':'')+'" onclick="go(\''+n.k+'\')">'+n.n+'</button>';
   }).join('');
-  h+='<span class="nav-spacer"></span><div class="nav-db">存档 <b>'+esc(DB.meta.dbId)+'</b> · '+DB.meta.newsCount+'条</div>';
+  h+='<span class="nav-spacer"></span><div class="nav-db">'+esc(DB.meta.window||'')+' · 存档 <b>'+esc(DB.meta.dbId)+'</b> · '+DB.meta.newsCount+'条</div>';
   document.getElementById('navInner').innerHTML=h;
 }
 
@@ -885,7 +885,15 @@ function sendChat(){
 }
 function statusText(nextRun){
   var p=window.__PING__||{};
-  return 'LLM：'+(p.llm_configured?'已配置':'未配置')+' · 搜索 API：'+(p.search_configured?'已配置':'未配置')+' · 下次定时：'+(nextRun||'未启用');
+  var w=p.effective_window?(' · 生效窗口：近 '+p.effective_window+' 天（'+p.window_start+' 至 '+p.window_end+'）'):'';
+  return 'LLM：'+(p.llm_configured?'已配置':'未配置')+' · 搜索 API：'+(p.search_configured?'已配置':'未配置')+' · 下次定时：'+(nextRun||'未启用')+w;
+}
+function setWindowState(){
+  var en=document.getElementById('setEnabled').checked;
+  var inp=document.getElementById('setWindow'),tip=document.getElementById('setWindowTip');
+  inp.disabled=!en;
+  if(en){tip.textContent='启用定时采集：按此天数采集与展示（最近 N 天，含今天）';}
+  else{tip.textContent='未启用定时采集时默认按近一周（7 天）采集与展示';inp.value=7;}
 }
 function openSettings(){document.getElementById('setModal').classList.add('open');loadSettings();}
 function closeSettings(){document.getElementById('setModal').classList.remove('open');}
@@ -903,10 +911,10 @@ function loadSettings(){
     document.getElementById('setTime').value=sc.time||'08:30';
     document.getElementById('setWeekday').value=sc.weekday||'mon';
     document.getElementById('setInterval').value=sc.interval_hours||6;
-    document.getElementById('setWindow').value=s.window_days||1;
+    document.getElementById('setWindow').value=s.window_days||7;
     document.getElementById('setChProg').checked=((s.channels||{}).program!==false);
     document.getElementById('setChSearch').checked=((s.channels||{}).search!==false);
-    setModeChange();
+    setModeChange();setWindowState();
     var box=document.getElementById('setSources');box.innerHTML='';
     (r.sources||[]).forEach(function(x){
       var l=document.createElement('label');var c=document.createElement('input');
@@ -918,7 +926,7 @@ function loadSettings(){
 }
 function saveSettings(){
   var se={};document.querySelectorAll('#setSources input[data-sid]').forEach(function(c){se[c.getAttribute('data-sid')]=c.checked;});
-  var body={schedule:{enabled:document.getElementById('setEnabled').checked,mode:document.getElementById('setMode').value,time:document.getElementById('setTime').value,weekday:document.getElementById('setWeekday').value,interval_hours:parseInt(document.getElementById('setInterval').value||'6',10)},window_days:parseInt(document.getElementById('setWindow').value||'1',10),channels:{program:document.getElementById('setChProg').checked,search:document.getElementById('setChSearch').checked},sources_enabled:se};
+  var body={schedule:{enabled:document.getElementById('setEnabled').checked,mode:document.getElementById('setMode').value,time:document.getElementById('setTime').value,weekday:document.getElementById('setWeekday').value,interval_hours:parseInt(document.getElementById('setInterval').value||'6',10)},window_days:parseInt(document.getElementById('setWindow').value||'7',10),channels:{program:document.getElementById('setChProg').checked,search:document.getElementById('setChSearch').checked},sources_enabled:se};
   api('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){
     document.getElementById('setStatus').textContent=statusText(r.next_run_time)+'（已保存）';
   }).catch(function(e){document.getElementById('setStatus').textContent='保存失败：'+e.message;});

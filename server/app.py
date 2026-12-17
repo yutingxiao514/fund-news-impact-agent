@@ -59,9 +59,10 @@ def page():
 # ---------------- API ----------------
 @app.get("/api/ping")
 def ping():
+    st = S.load_settings()
     return {"ok": True, "date": _latest_date(),
             "llm_configured": llm.available(), "search_configured": search.available(),
-            "schedule": scheduler.status()}
+            "schedule": scheduler.status(), **_window_info(st)}
 
 
 def _latest_date():
@@ -69,6 +70,15 @@ def _latest_date():
         return json.loads((ROOT / "db" / "meta.json").read_text(encoding="utf-8")).get("date")
     except Exception:
         return datetime.date.today().isoformat()
+
+
+def _window_info(st=None):
+    """生效窗口信息：未启用定时采集→默认 7 天；启用定时→按 settings.window_days。"""
+    st = st if st is not None else S.load_settings()
+    days = S.effective_window(st)
+    start, end = S.window_range(datetime.date.today(), days)
+    return {"effective_window": days, "window_start": start, "window_end": end,
+            "schedule_enabled": bool((st.get("schedule") or {}).get("enabled"))}
 
 
 @app.get("/api/report")
@@ -93,7 +103,8 @@ def _sources_view(settings):
 @app.get("/api/settings")
 def get_settings():
     st = S.load_settings()
-    return {"settings": st, "sources": _sources_view(st), "schedule_status": scheduler.status()}
+    return {"settings": st, "sources": _sources_view(st), "schedule_status": scheduler.status(),
+            **_window_info(st)}
 
 
 class SettingsIn(BaseModel):
@@ -112,9 +123,11 @@ def post_settings(inp: SettingsIn):
             st[k].update(v)
         else:
             st[k] = v
+    if inp.window_days is not None:
+        st["window_days"] = max(1, min(30, int(inp.window_days)))
     S.save_settings(st)
     nxt = scheduler.apply(st)
-    return {"ok": True, "settings": st, "next_run_time": nxt}
+    return {"ok": True, "settings": st, "next_run_time": nxt, **_window_info(st)}
 
 
 class RunIn(BaseModel):

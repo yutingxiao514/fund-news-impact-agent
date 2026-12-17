@@ -1,12 +1,18 @@
 # -*- coding: utf-8 -*-
-"""分析流水线（P3）：对「未入事件」的 raw_news 调 LLM 产出分类 / 观点 / 风险评级（高中低+文字）/ 摘要。
+"""分析流水线：对「未入事件」的 raw_news 调 LLM 产出分类 / 观点 / 风险评级（高中低+文字）/ 摘要。
 
-规则：评级只用 high/mid/low + risk_points + basis 文字说明，不用分数；拿不准标 need_review。
+流程（含跨天同事件合并）：
+  1. LLM 分类 + 标题 + 摘要 + 观点 + 风险（高中低 + 风险点 + basis 文字说明，不用分数）
+  2. cluster.find_candidates()  同类别 + 标题相似度筛候选事件
+  3. cluster.llm_confirm()      LLM 按 M1–M6 判定是否同一事件（拿不准返回 null 不合并）
+  4. 命中 → 把该 raw 并入目标事件（不新建事件、不重复出现）
+     未命中/灰区 → 新建事件 + 评级（与原来一致）
 未配置 DEEPSEEK_API_KEY 时跳过（不编造）。
 
 用法：
-    py -3 tools/analyze.py --date 2026-12-16
-    py -3 tools/analyze.py --date 2026-12-16 --limit 5
+    py -3 tools/analyze.py --date 2026-12-17
+    py -3 tools/analyze.py --date 2026-12-17 --limit 5
+    py -3 tools/analyze.py --date 2026-12-17 --no-merge   # 只分析不合并
 """
 import argparse, datetime, json, sys
 from pathlib import Path
@@ -15,8 +21,9 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path[:0] = [str(HERE), str(ROOT / "server")]
 
-from common import DB, CATS, CAT_CODES, read_jsonl, append_jsonl, next_ids, all_days, url_hash  # noqa: E402
+from common import DB, CATS, CAT_CODES, read_jsonl, append_jsonl, next_ids, all_days  # noqa: E402
 import llm  # noqa: E402
+import cluster  # noqa: E402
 
 SYSTEM = """你是专业基金从业人员（公募/资管视角），对一条基金相关新闻做结构化分析。
 只输出一个 JSON 对象，不要解释、不要 markdown 代码块。字段：
@@ -46,7 +53,7 @@ def pending_raws(date):
     return [r for r in raws if r["raw_id"] not in ref]
 
 
-def _existing_ids(kind, prefix):
+def _existing_ids(kind):
     out = []
     for day in all_days(kind):
         for r in read_jsonl(DB / kind / (day + ".jsonl")):
@@ -54,7 +61,10 @@ def _existing_ids(kind, prefix):
     return out
 
 
-def analyze_one(raw, date):
+def analyze_one(raw, date, allow_merge=True):
+    """分析一条 raw。返回统一 dict：
+    {"status":"merged"|"created", "event_id","title","cat","level","view","risk_points","basis","reason"}
+    合并时沿用目标事件的评级与观点（不新建）。"""
     user = "来源：%s\n标题：%s\n摘要/片段：%s\n日期：%s" % (
         (raw.get("source") or {}).get("name", "未知"), raw.get("title", ""),
         raw.get("summary", "") or "（无摘要，仅标题）", raw.get("published") or date)
@@ -74,12 +84,33 @@ def analyze_one(raw, date):
             raise ValueError("有 level 但缺 risk points 或 basis")
         level = risk["level"]
 
-    ev_ids = _existing_ids("events", "ev")
-    as_ids = _existing_ids("assessments", "as")
+    # ---- 聚类合并：同类别 + 标题相似候选 → LLM 按 M1–M6 确认 ----
+    if allow_merge:
+        cands = cluster.find_candidates(d.get("title") or raw.get("title", ""), cat,
+                                        cluster.load_window_events(date))
+        if cands:
+            dec = cluster.llm_confirm(d.get("title") or raw.get("title", ""),
+                                      d.get("summary") or raw.get("summary", ""), cands)
+            if dec.get("merge_with"):
+                target = cluster.merge_raw_into(dec["merge_with"], raw,
+                                                "M判定：" + (dec.get("reason") or "LLM 判定同一事件"),
+                                                date=date, method="llm")
+                if target is not None:
+                    old = _latest_assessment(target["event_id"]) or {}
+                    return {
+                        "status": "merged", "event_id": target["event_id"],
+                        "title": target.get("title", ""), "cat": target.get("cat", ""),
+                        "level": old.get("level", "unrated"), "view": old.get("view") or [],
+                        "risk_points": old.get("risk_points") or [],
+                        "basis": old.get("basis", ""),
+                        "reason": dec.get("reason", ""),
+                    }
+
+    ev_ids = _existing_ids("events")
+    as_ids = _existing_ids("assessments")
     eid = next_ids("ev", date, ev_ids, 1)[0]
     aid = next_ids("as", date, as_ids, 1)[0]
     today = datetime.date.today().isoformat()
-    src = raw.get("source") or {}
     ev = {
         "event_id": eid, "date": date, "cat": cat, "cat_code": CAT_CODES[CATS.index(cat)],
         "section_index": CATS.index(cat),
@@ -102,13 +133,27 @@ def analyze_one(raw, date):
     }
     append_jsonl(DB / "events" / (date + ".jsonl"), [ev])
     append_jsonl(DB / "assessments" / (date + ".jsonl"), [asm])
-    return ev, asm
+    return {"status": "created", "event_id": eid, "title": ev["title"], "cat": cat,
+            "level": level, "view": view, "risk_points": asm["risk_points"], "basis": basis,
+            "reason": ""}
+
+
+def _latest_assessment(event_id):
+    best = None
+    for day in all_days("assessments"):
+        for a in read_jsonl(DB / "assessments" / (day + ".jsonl")):
+            if a.get("event_id") != event_id:
+                continue
+            if best is None or a.get("revision", 1) >= best.get("revision", 1):
+                best = a
+    return best
 
 
 def main():
-    ap = argparse.ArgumentParser(description="待分析 raw → events/assessments（LLM）")
+    ap = argparse.ArgumentParser(description="待分析 raw → events/assessments（LLM，含聚类合并）")
     ap.add_argument("--date", default=datetime.date.today().isoformat())
     ap.add_argument("--limit", type=int, default=30)
+    ap.add_argument("--no-merge", action="store_true", help="只分析不做同事件合并")
     a = ap.parse_args()
 
     raws = pending_raws(a.date)
@@ -118,16 +163,22 @@ def main():
     if not llm.available():
         print("!! 未配置 DEEPSEEK_API_KEY，跳过自动分析；待分析 raw=%d 条（在 .env 填写后重试）" % len(raws))
         return
-    ok = fail = 0
+    ok = merged = fail = 0
     for r in raws[:a.limit]:
         try:
-            ev, asm = analyze_one(r, a.date)
+            res = analyze_one(r, a.date, allow_merge=not a.no_merge)
             ok += 1
-            print("  OK  %s [%s] %s -> %s" % (asm["assessment_id"], asm["level"], ev["cat"], ev["title"][:28]))
+            if res["status"] == "merged":
+                merged += 1
+                print("  MERGE %s -> %s [%s] %s（%s）" % (r.get("raw_id"), res["event_id"], res["level"],
+                                                       res["title"][:24], (res.get("reason") or "")[:40]))
+            else:
+                print("  NEW   %s [%s] %s -> %s" % (res["event_id"], res["level"], res["cat"], res["title"][:28]))
         except Exception as e:
             fail += 1
             print("  FAIL %s: %s" % (r.get("raw_id"), e))
-    print("分析完成：成功 %d / 失败 %d / 剩余待分析 %d" % (ok, fail, max(0, len(raws) - ok - fail)))
+    print("分析完成：成功 %d（其中并入已有事件 %d）/ 失败 %d / 剩余待分析 %d"
+          % (ok, merged, fail, max(0, len(raws) - ok - fail)))
 
 
 if __name__ == "__main__":

@@ -109,6 +109,20 @@ def main():
         if e["event_id"] not in by_event:
             errors.append("[%s] event %s 没有评级记录" % (e["_at"], e["event_id"]))
 
+    # 合并标记：merged_into 必须指向存在的事件，且不允许自指/链式
+    merged_map = {e["event_id"]: e.get("merged_into") for e in data["events"] if e.get("merged_into")}
+    for e in data["events"]:
+        into = e.get("merged_into")
+        if not into:
+            continue
+        if into == e["event_id"]:
+            errors.append("[%s] event %s merged_into 指向自身" % (e["_at"], e["event_id"]))
+        elif into not in ev_ids:
+            errors.append("[%s] event %s merged_into=%s 不存在" % (e["_at"], e["event_id"], into))
+        elif into in merged_map:
+            errors.append("[%s] event %s merged_into=%s 形成链式合并（应直接指向最终事件）"
+                          % (e["_at"], e["event_id"], into))
+
     # 风险评级：有档位必须有文字风险点；pattern_key 须在规律库中存在
     hp = json.loads((ROOT / "assets" / "history_patterns.json").read_text(encoding="utf-8"))
     known_patterns = {p.get("pattern_key") for p in hp.get("patterns", [])}
