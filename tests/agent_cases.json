@@ -1,8 +1,10 @@
 {
   "note": "分析助手回归用例（真实 LLM；运行在临时 FUNDNEWS_DB 副本上，不污染正式库）。run_agent_cases.py 执行。",
   "urls": {
-    "real_chnfund": "https://www.chnfund.com/article/ARef15cd99-a76b-0bed-4904-3a2431ec7b4f",
-    "real_chnfund_title": "时隔12年，公募基金《运作办法》迎来重大修订",
+    "real_chnfund": "https://www.chnfund.com/article/AR97a45d5c-2bfd-3025-e284-3a25951c716c",
+    "real_chnfund_title": "沪市ETF今年以来累计分红超280亿元",
+    "old_chnfund": "https://www.chnfund.com/article/ARef15cd99-a76b-0bed-4904-3a2431ec7b4f",
+    "old_chnfund_title": "时隔12年，公募基金《运作办法》迎来重大修订",
     "wrong_title_url": "https://finance.sina.com.cn/roll/2026-12-10/doc-inkcsayc3719404.shtml",
     "fake_url": "https://example.com/nonexistent-article-xyz"
   },
@@ -24,14 +26,21 @@
     },
     {
       "id": "add_real_link",
-      "message": "帮我补充这条新闻：标题《时隔12年，公募基金《运作办法》迎来重大修订》链接 https://www.chnfund.com/article/ARef15cd99-a76b-0bed-4904-3a2431ec7b4f",
-      "expect": {"mutated": true, "has_tool": "add_raw", "event_contains_url": "ARef15cd99", "db_events_delta": 0,
-                 "_note": "该链接与库内 ev-20261217-001 为同一事件，会并入已有事件（事件数不变，只追加来源）"}
+      "message": "帮我补充这条新闻：标题《沪市ETF今年以来累计分红超280亿元》链接 https://www.chnfund.com/article/AR97a45d5c-2bfd-3025-e284-3a25951c716c",
+      "expect": {"mutated": true, "has_tool": "add_raw", "event_contains_url": "AR97a45d5c", "db_events_delta": 1,
+                 "_note": "页面真实发布日期 2026-12-17 在窗口内，核实通过后新建事件"}
     },
     {
       "id": "duplicate_link",
-      "message": "再补充一次：标题《时隔12年，公募基金《运作办法》迎来重大修订》链接 https://www.chnfund.com/article/ARef15cd99-a76b-0bed-4904-3a2431ec7b4f",
+      "message": "再补充一次：标题《沪市ETF今年以来累计分红超280亿元》链接 https://www.chnfund.com/article/AR97a45d5c-2bfd-3025-e284-3a25951c716c",
       "expect": {"mutated": false, "has_tool": "add_raw", "db_events_delta": 0}
+    },
+    {
+      "id": "old_link_out_of_window",
+      "message": "帮我补充这条新闻：标题《时隔12年，公募基金《运作办法》迎来重大修订》链接 https://www.chnfund.com/article/ARef15cd99-a76b-0bed-4904-3a2431ec7b4f",
+      "expect": {"mutated": false, "has_tool": "verify_news", "db_events_delta": 0,
+                 "reply_any": ["窗口", "10月9日", "不在本期"],
+                 "_note": "页面真实发布日期 2026-10-09 不在当前 7 天窗口，不应入库"}
     }
   ],
   "tool_cases": [
@@ -41,6 +50,13 @@
       "url": "https://example.com/nonexistent-article-xyz",
       "title": "某基金公司发布新产品公告",
       "expect": {"need_confirm": true, "written": false}
+    },
+    {
+      "id": "old_link_out_of_window_tool",
+      "call": "add_raw",
+      "url": "https://www.chnfund.com/article/ARef15cd99-a76b-0bed-4904-3a2431ec7b4f",
+      "title": "时隔12年，公募基金《运作办法》迎来重大修订",
+      "expect": {"written": false, "published": "2026-10-09", "error_contains": "不在当前窗口"}
     },
     {
       "id": "reassess_revision",

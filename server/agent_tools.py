@@ -19,6 +19,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "server")]
 
 from common import DB, CATS, read_jsonl, append_jsonl, next_ids, all_days, url_hash, norm_url  # noqa: E402
+import dates  # noqa: E402
+import sources as S  # noqa: E402
 import llm  # noqa: E402
 import search  # noqa: E402
 import fetch  # noqa: E402
@@ -118,7 +120,8 @@ def read_page(url: str) -> dict:
     meta = fetch.fetch_page_meta(u, timeout=12, max_chars=1500)
     return {"url": u, "ok": bool(meta.get("ok")), "status": meta.get("status"),
             "page_title": meta.get("page_title", ""), "description": meta.get("description", ""),
-            "text": meta.get("text", ""), "error": meta.get("error", "")}
+            "text": meta.get("text", ""), "published": meta.get("published", ""),
+            "error": meta.get("error", "")}
 
 
 def verify_news(url: str, title: str) -> dict:
@@ -158,11 +161,23 @@ def add_raw(url: str, title: str, summary: str = "", source_name: str = "",
                     "message": "该链接已收录，无需重复添加"}
 
     date = _latest_date()
+    # 真实发布日期必须在当前窗口内（未启用定时采集=近 7 天；启用=settings.window_days）
+    start, end = S.window_range(date, S.effective_window())
+    pub_date = v.get("published") or dates.date_from_url(url, date) or ""
+    pub_src = v.get("published_src") or ("url" if pub_date else "")
+    if not pub_date:
+        return {"written": False, "published": "", "window": "%s 至 %s" % (start, end),
+                "error": "无法确认该新闻的真实发布日期，未加入本期（当前窗口 %s 至 %s）" % (start, end)}
+    if not dates.in_window(pub_date, start, end):
+        return {"written": False, "published": pub_date, "window": "%s 至 %s" % (start, end),
+                "error": "该新闻真实发布日期为 %s，不在当前窗口 %s 至 %s 内，未加入本期"
+                         % (pub_date, start, end)}
     cat_v = cat if cat in CATS else None
     try:
         ingest_raw([{"url": url, "title": title, "summary": summary or "",
                      "source": {"name": source_name or "用户补料", "type": "媒体", "stance": "媒体"},
-                     "published": date}], date=date, by="user", notes="对话补料")
+                     "published": pub_date, "pub_date": pub_date, "pub_date_src": pub_src}],
+                   date=date, by="user", notes="对话补料")
     except Exception as e:
         return {"written": False, "error": "写入 raw_news 失败：%s" % e}
     raw = _find_raw_by_hash(h)
@@ -178,7 +193,7 @@ def add_raw(url: str, title: str, summary: str = "", source_name: str = "",
     except Exception as e:
         return {"written": True, "raw_id": raw["raw_id"], "error": "已入库但自动分析失败：%s" % e}
     out = {"written": True, "verified": v.get("exists") == "yes",
-           "verify_reason": v.get("reason", ""),
+           "verify_reason": v.get("reason", ""), "published": pub_date,
            "event_id": res["event_id"], "title": res["title"], "cat": res["cat"],
            "cat_source": ("用户指定" if cat_v else "自动分类"),
            "llm_cat": res.get("llm_cat", ""),

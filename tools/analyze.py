@@ -22,6 +22,7 @@ ROOT = HERE.parent
 sys.path[:0] = [str(HERE), str(ROOT / "server")]
 
 from common import DB, CATS, CAT_CODES, read_jsonl, append_jsonl, next_ids, all_days  # noqa: E402
+import dates  # noqa: E402
 import llm  # noqa: E402
 import cluster  # noqa: E402
 
@@ -31,7 +32,6 @@ SYSTEM = """你是专业基金从业人员（公募/资管视角），对一条�
  "cat": "宏观政策|市场资金|行业产业|公司主体|海外跨境 之一",
  "title": "不超过40字的标题",
  "summary": "60~150字的事件概括，只陈述原文事实",
- "date_label": "如 12月16日",
  "view": ["观点1", "观点2", "观点3"],
  "risk": null 或 {"level":"high|mid|low","points":["风险点1","风险点2"],"basis":"一句话评级依据"},
  "need_review": false
@@ -115,14 +115,15 @@ def analyze_one(raw, date, allow_merge=True, cat_override=None, force_review=Fal
     as_ids = _existing_ids("assessments")
     eid = next_ids("ev", date, ev_ids, 1)[0]
     aid = next_ids("as", date, as_ids, 1)[0]
-    today = datetime.date.today().isoformat()
+    pub_date = raw.get("pub_date") or None
     ev = {
         "event_id": eid, "date": date, "cat": cat, "cat_code": CAT_CODES[CATS.index(cat)],
         "section_index": CATS.index(cat),
         "title": d.get("title") or raw.get("title", ""),
         "url": raw.get("url", ""),
         "summary": d.get("summary", ""),
-        "date_label": d.get("date_label") or today[5:].replace("-", "月") + "日",
+        "date_label": dates.format_label(pub_date) if pub_date else "",
+        "pub_date": pub_date,
         "member_raw_ids": [raw["raw_id"]],
         "merge_reason": "auto: 单条 raw 独立事件（analyze.py）",
         "series_id": "", "need_review": bool(d.get("need_review", False)) or bool(force_review),

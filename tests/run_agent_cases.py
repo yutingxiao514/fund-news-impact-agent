@@ -101,6 +101,16 @@ def main():
             exp = c.get("expect", {})
             check("need_confirm == %s" % exp.get("need_confirm"), bool(res.get("need_confirm")) == exp.get("need_confirm"), res)
             check("written == %s" % exp.get("written"), bool(res.get("written")) == exp.get("written"), res)
+        elif c["call"] == "add_raw":
+            res = T.add_raw(c["url"], c["title"])
+            exp = c.get("expect", {})
+            if "written" in exp:
+                check("written == %s" % exp["written"], bool(res.get("written")) == exp["written"], res)
+            if "published" in exp:
+                check("published == %s" % exp["published"], res.get("published") == exp["published"], res.get("published"))
+            if "error_contains" in exp:
+                err = str(res.get("error") or "")
+                check("error 含 %s" % exp["error_contains"], exp["error_contains"] in err, err[:100])
         elif c["call"] == "reassess":
             ev = None
             for d in common.all_days("events"):

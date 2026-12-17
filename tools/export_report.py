@@ -5,7 +5,8 @@
 
 窗口口径（与 tools/sources.effective_window 一致）：
     未启用定时采集 → 默认近 7 天（含今天）；启用定时采集 → 按 settings.window_days。
-事件纳入条件：事件日期或其任一成员 raw 的日期落在 [start, end] 窗口内。
+事件纳入条件（严格）：事件真实发布日期 pub_date 落在 [start, end] 窗口内。
+    pub_date 为空（日期无法确认）或不在窗口内的，不展示（页面只呈现真实发生日在窗口内的新闻）。
 
 用法：
     py -3 tools/export_report.py                        # 今天为窗口终点，天数按设置
@@ -19,6 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "assets"))
 from common import (DB, ASSETS, SECTION_NAMES, read_jsonl, all_days,
                     load_meta, save_meta, py_literal)
 import sources as S
+import dates
 
 LEVELS = ("high", "mid", "low")
 
@@ -33,20 +35,23 @@ def load_raw_index():
     return raws, day_of
 
 
-def load_events_in_window(start, end, day_of):
-    """窗口内事件：事件自身 date 或其任一成员 raw 的日期落在 [start, end]。"""
-    out = []
+def load_events_in_window(start, end, day_of=None):
+    """窗口内事件（严格按真实发布日期）：event.pub_date ∈ [start, end] 才纳入；
+    无 pub_date（日期未核实）或窗口外的一律不展示。返回 (事件列表, 剔除统计)。"""
+    out, excluded = [], {"out_of_window": 0, "no_date": 0}
     for day in all_days("events"):
         for e in read_jsonl(DB / "events" / (day + ".jsonl")):
             if e.get("merged_into"):
                 continue  # 已被并入其他事件的重复条目，不出现在报告
-            days = {e.get("date") or day}
-            for rid in (e.get("member_raw_ids") or []):
-                if rid in day_of:
-                    days.add(day_of[rid])
-            if any(start <= d <= end for d in days):
+            pd = e.get("pub_date") or ""
+            if not pd:
+                excluded["no_date"] += 1
+                continue
+            if dates.in_window(pd, start, end):
                 out.append(e)
-    return out
+            else:
+                excluded["out_of_window"] += 1
+    return out, excluded
 
 
 def latest_assessments(event_ids=None):
@@ -66,7 +71,7 @@ def latest_assessments(event_ids=None):
 
 def build_sections(start, end):
     raws, day_of = load_raw_index()
-    events = load_events_in_window(start, end, day_of)
+    events, excluded = load_events_in_window(start, end, day_of)
     asmt = latest_assessments({e["event_id"] for e in events})
 
     buckets = {i: [] for i in range(len(SECTION_NAMES))}
@@ -87,7 +92,8 @@ def build_sections(start, end):
             if not src:
                 src = [{"n": "原文", "u": e.get("url", "")}]
             it = {"t": e.get("title", ""), "u": e.get("url", ""),
-                  "s": e.get("summary", ""), "src": src, "d": e.get("date_label", "")}
+                  "s": e.get("summary", ""), "src": src,
+                  "d": dates.format_label(e.get("pub_date"))}
             if a.get("view"):
                 it["view"] = list(a["view"])
             if a.get("level") in LEVELS and a.get("risk_points"):
@@ -106,7 +112,7 @@ def build_sections(start, end):
     missing = [s["name"] for s in sections if not s["items"]]
     if missing:
         print("!! 警告：以下板块在窗口内无事件，页面导航会缺项：%s" % "、".join(missing))
-    return sections
+    return sections, excluded
 
 
 def main():
@@ -123,7 +129,7 @@ def main():
     start, end = S.window_range(target, days)
     window_label = "%s 至 %s" % (start, end)
 
-    sections = build_sections(start, end)
+    sections, excluded = build_sections(start, end)
     n_news = sum(len(s["items"]) for s in sections)
     if n_news == 0:
         raise SystemExit("!! 窗口 %s（%d 天）内没有任何事件，拒绝生成空视图" % (window_label, days))
@@ -170,8 +176,9 @@ def main():
     })
     save_meta(meta)
 
-    print("已生成视图：%s（窗口 %s，%d 天；news=%d sections=%d）"
-          % (out, window_label, days, n_news, len(sections)))
+    print("已生成视图：%s（窗口 %s，%d 天；news=%d sections=%d；剔除 窗口外=%d 日期未核实=%d）"
+          % (out, window_label, days, n_news, len(sections),
+             excluded.get("out_of_window", 0), excluded.get("no_date", 0)))
 
 
 if __name__ == "__main__":

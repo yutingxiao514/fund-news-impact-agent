@@ -19,7 +19,7 @@ def available():
 
 
 def search(query, num=6, days=None):
-    """返回 [{title, url, snippet}]；未配置 key 返回 None。"""
+    """返回 [{title, url, snippet, published_date}]；未配置 key 返回 None。"""
     key = api_key()
     if not key:
         return None
@@ -49,7 +49,8 @@ def _tavily(query, key, num, days=None):
     out = []
     for x in r.json().get("results", []):
         out.append({"title": x.get("title", ""), "url": x.get("url", ""),
-                    "snippet": x.get("content", "")[:200]})
+                    "snippet": x.get("content", "")[:200],
+                    "published_date": x.get("published_date") or ""})
     return out
 
 

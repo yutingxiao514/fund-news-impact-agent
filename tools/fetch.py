@@ -4,6 +4,8 @@ import re
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit
 
+import dates
+
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
 DATE_RE = re.compile(r"(20\d{2})[-年/.](\d{1,2})[-月/.](\d{1,2})")
@@ -66,10 +68,11 @@ def _plain(s):
 
 
 def fetch_page_meta(url, timeout=15, max_chars=1500):
-    """抓单个新闻页面并抽取标题/描述/正文文本（不落库，用于对话核实与未收录分析）。
-    返回 {ok, status, page_title, description, text, error}。"""
+    """抓单个新闻页面并抽取标题/描述/正文文本/发布日期（不落库，用于核实、分析与日期补全）。
+    返回 {ok, status, page_title, description, text, published, published_src, error}。"""
     import httpx
-    out = {"ok": False, "status": 0, "page_title": "", "description": "", "text": "", "error": ""}
+    out = {"ok": False, "status": 0, "page_title": "", "description": "", "text": "",
+           "published": "", "published_src": "", "error": ""}
     try:
         with httpx.Client(follow_redirects=True, timeout=timeout, headers={"User-Agent": UA}) as c:
             r = c.get(url)
@@ -87,6 +90,9 @@ def fetch_page_meta(url, timeout=15, max_chars=1500):
     m = _META_DESC_1.search(html) or _META_DESC_2.search(html)
     if m:
         out["description"] = _plain(m.group(1))[:200]
+    pub, pub_src = dates.date_from_html(html)
+    if pub:
+        out["published"], out["published_src"] = pub, pub_src
     body = _DROP_TAG_RE.sub(" ", html)
     body = _plain(body)
     out["text"] = body[:max_chars]
@@ -134,18 +140,33 @@ def parse_rss(xml_text, limit=60):
     for it in root.iter():
         if it.tag.split("}")[-1] not in ("item", "entry"):
             continue
-        title = link = ""
+        title = link = published = ""
         for ch in it:
             tag = ch.tag.split("}")[-1]
             if tag == "title":
                 title = (ch.text or "").strip()
             elif tag == "link":
                 link = (ch.text or ch.attrib.get("href") or "").strip()
+            elif tag in ("pubDate", "published", "date"):
+                published = _rss_date((ch.text or "").strip())
         if title and link:
-            out.append({"title": title, "url": link})
+            out.append({"title": title, "url": link, "published": published})
         if len(out) >= limit:
             break
     return out
+
+
+def _rss_date(s):
+    """RSS/Atom 日期（如 Thu, 17 Dec 2026 08:00:00 GMT）→ YYYY-MM-DD。"""
+    if not s:
+        return ""
+    try:
+        from email.utils import parsedate_to_datetime
+        return parsedate_to_datetime(s).date().isoformat()
+    except Exception:
+        pass
+    d, _ = dates.parse_date_text(s)
+    return d or ""
 
 
 def parse_json_state(html, var="initialData", base=None, limit=50):

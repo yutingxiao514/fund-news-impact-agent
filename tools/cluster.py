@@ -14,6 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import DB, all_days, read_jsonl, append_jsonl, next_ids, read_jsonl as _rj
+import dates
 
 _PUNCT = re.compile(r"[\s\-—_，。、；：:·“”\"'（）()《》〈〉【】\[\]！!？?%…,\.]+")
 
@@ -132,6 +133,9 @@ def merge_raw_into(target_event_id, raw, reason, date=None, method="llm"):
             if rid not in mids:
                 mids.append(rid)
             e["member_raw_ids"] = mids
+            if not e.get("pub_date") and raw.get("pub_date"):
+                e["pub_date"] = raw["pub_date"]
+                e["date_label"] = dates.format_label(raw["pub_date"])
             target = e
             break
     if target is None:
@@ -185,6 +189,10 @@ def mark_merged(from_event_id, into_event_id, reason, date=None, method="llm"):
                         mids.append(rid)
                         moved = True
                 te["member_raw_ids"] = mids
+                if not te.get("pub_date") and hit.get("pub_date"):
+                    te["pub_date"] = hit["pub_date"]
+                    te["date_label"] = dates.format_label(hit["pub_date"])
+                    moved = True
                 break
         if moved:
             with tp.open("w", encoding="utf-8") as f:

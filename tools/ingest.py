@@ -29,6 +29,7 @@ sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent))
 
 from common import (DB, CATS, CAT_CODES, SECTION_NAMES, norm_url, url_hash,
                     read_jsonl, append_jsonl, next_ids, load_meta, save_meta, all_days)
+import dates
 
 
 def _existing_by_hash():
@@ -78,6 +79,10 @@ def ingest(payload, date=None, by="agent"):
             skipped.append((it.get("title", "")[:24], ev_seen[main_hash]))
             continue
 
+        # 真实发布日期：优先 payload.pub_date，其次从 payload.date_label 文本解析（兼容旧 payload）
+        pub_date = it.get("pub_date") or dates.parse_date_text(it.get("date_label", ""), date)[0]
+        pub_src = it.get("pub_date_src") or ("payload" if pub_date else "")
+
         # 1) 主链接 + 附加来源，逐条落 raw（同 hash 复用已有记录）
         srcs = list(it.get("sources") or [])
         if not any(norm_url(s.get("url", "")) == norm_url(it.get("url", "")) for s in srcs):
@@ -101,6 +106,8 @@ def ingest(payload, date=None, by="agent"):
                            "stance": s.get("stance") or "未知",
                            "primary": i == 0},
                 "published": it.get("date_label", ""),
+                "pub_date": pub_date,
+                "pub_date_src": pub_src,
                 "captured_at": now,
                 "fetched_by": by,
                 "content_hash": "",
@@ -120,7 +127,8 @@ def ingest(payload, date=None, by="agent"):
             "title": it.get("title", ""),
             "url": norm_url(it.get("url", "")),
             "summary": it.get("summary", ""),
-            "date_label": it.get("date_label", ""),
+            "date_label": dates.format_label(pub_date) if pub_date else "",
+            "pub_date": pub_date,
             "member_raw_ids": member,
             "merge_reason": it.get("merge_reason") or "单源",
             "series_id": it.get("series_id") or "",
@@ -206,6 +214,8 @@ def ingest_raw(items, date=None, by="agent", notes=""):
                        "stance": src.get("stance") or "未知",
                        "primary": True},
             "published": it.get("published") or "",
+            "pub_date": it.get("pub_date") or None,
+            "pub_date_src": it.get("pub_date_src") or "",
             "captured_at": now,
             "fetched_by": by,
             "content_hash": "",

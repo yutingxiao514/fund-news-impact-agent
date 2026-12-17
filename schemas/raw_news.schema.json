@@ -21,6 +21,8 @@
       }
     },
     "published": {"type": "string"},
+    "pub_date": {"type": "string"},
+    "pub_date_src": {"type": "string"},
     "captured_at": {"type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}$"},
     "fetched_by": {"enum": ["agent", "script", "user", "agent-legacy"]},
     "content_hash": {"type": "string"},

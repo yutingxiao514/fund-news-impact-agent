@@ -7,13 +7,17 @@
     py -3 tools/collect.py --no-fetch --no-search   # 只重算覆盖矩阵与缺口
 """
 import argparse, datetime, json, sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import DB, CATS, read_jsonl, all_days, norm_url, url_hash
 import sources as S
+import dates
 import fetch, search
 from ingest import ingest_raw
+
+PAGE_PROBE_MAX = 12  # 每个通道最多抓多少篇文章页面来补发布日期（避免拖慢采集）
 
 
 def _hit_any(text, kws):
@@ -25,10 +29,61 @@ def _black(url, bl):
     return any(b in low for b in bl)
 
 
+def _window(settings, date):
+    """采集/展示统一窗口：未启用定时采集=近 7 天；启用定时采集=settings.window_days。"""
+    days = S.effective_window(settings)
+    start, end = S.window_range(date, days)
+    return start, end, days
+
+
+def _probe_page_dates(cands):
+    """对仍无发布日期的候选抓文章页面 meta 补 pub_date（并发、限量）。"""
+    def _one(it):
+        try:
+            meta = fetch.fetch_page_meta(it["url"], timeout=10, max_chars=200)
+        except Exception:
+            return
+        if meta.get("published"):
+            it["pub_date"] = meta["published"]
+            it["pub_date_src"] = meta.get("published_src") or "meta"
+    if cands:
+        with ThreadPoolExecutor(max_workers=5) as ex:
+            list(ex.map(_one, cands))
+
+
+def _resolve_and_filter(cands, date, start, end, stats):
+    """给候选解析真实发布日期 pub_date，并严格按窗口过滤：
+    只保留 pub_date ∈ [start, end] 的候选；窗口外 / 日期无法确认的丢弃并计数。"""
+    for it in cands:
+        pub, _fuzzy = dates.parse_date_text(it.get("published"), date)
+        src = "published" if pub else ""
+        if not pub:
+            pub = dates.date_from_url(it.get("url"), date)
+            if pub:
+                src = "url"
+        it["pub_date"] = pub or None
+        it["pub_date_src"] = src
+    need = [it for it in cands if not it.get("pub_date")]
+    _probe_page_dates(need[:PAGE_PROBE_MAX])
+    out = []
+    for it in cands:
+        pd = it.get("pub_date")
+        if not pd:
+            stats["skipped_no_date"] = stats.get("skipped_no_date", 0) + 1
+            continue
+        if not dates.in_window(pd, start, end):
+            stats["skipped_out_of_window"] = stats.get("skipped_out_of_window", 0) + 1
+            continue
+        out.append(it)
+    stats["candidates"] = len(out)
+    return out
+
+
 def collect_program(cfg, settings, date):
     """程序抓取通道：只抓 crawl.kind in (list, rss, json_state) 且启用的源。"""
     kws, bl = cfg["keywords"], cfg["blacklist"]
-    items, stats = [], {"sources_ok": 0, "sources_fail": [], "candidates": 0}
+    start, end, _days = _window(settings, date)
+    raw_cands, stats = [], {"sources_ok": 0, "sources_fail": [], "candidates": 0}
     for src in cfg["sources"]:
         if not S.source_enabled(src, settings):
             continue
@@ -43,12 +98,12 @@ def collect_program(cfg, settings, date):
         for c in cands:
             if _black(c["url"], bl) or not _hit_any(c["title"], kws):
                 continue
-            items.append({"url": c["url"], "title": c["title"],
-                          "summary": c.get("summary") or "",
-                          "source": {"name": src["name"], "type": src.get("type", "媒体"),
-                                     "stance": src.get("stance", "媒体")},
-                          "published": c.get("published") or date})
-    stats["candidates"] = len(items)
+            raw_cands.append({"url": c["url"], "title": c["title"],
+                              "summary": c.get("summary") or "",
+                              "source": {"name": src["name"], "type": src.get("type", "媒体"),
+                                         "stance": src.get("stance", "媒体")},
+                              "published": c.get("published") or ""})
+    items = _resolve_and_filter(raw_cands, date, start, end, stats)
     return items, stats
 
 
@@ -61,8 +116,8 @@ def collect_search(cfg, settings, date):
     dom2src = {s["domain"]: s for s in cfg["sources"]}
     y, m, d = date.split("-")
     dstr = "%s年%d月%d日" % (y, int(m), int(d))
-    days = S.effective_window(settings)  # 窗口口径：未启用定时采集=7天，启用=settings.window_days
-    items = []
+    start, end, days = _window(settings, date)
+    raw_cands = []
     for cat, queries in (cfg.get("search_queries") or {}).items():
         for q in queries:
             qq = q.replace("{date}", dstr)
@@ -80,12 +135,12 @@ def collect_search(cfg, settings, date):
                     if dom in u:
                         src = s
                         break
-                items.append({"url": u, "title": r.get("title") or "", "summary": r.get("snippet") or "",
-                              "source": {"name": src["name"] if src else "搜索结果",
-                                         "type": src.get("type", "媒体") if src else "媒体",
-                                         "stance": "媒体"},
-                              "published": date, "query": qq, "dim": cat})
-    st["candidates"] = len(items)
+                raw_cands.append({"url": u, "title": r.get("title") or "", "summary": r.get("snippet") or "",
+                                  "source": {"name": src["name"] if src else "搜索结果",
+                                             "type": src.get("type", "媒体") if src else "媒体",
+                                             "stance": "媒体"},
+                                  "published": r.get("published_date") or "", "query": qq, "dim": cat})
+    items = _resolve_and_filter(raw_cands, date, start, end, st)
     return items, st
 
 
@@ -179,10 +234,18 @@ def main():
     n_new, n_skip, ids = ingest_raw(items, date=a.date, by="script")
     stats["ingested_raw"] = n_new
     stats["skipped_dup"] = n_skip
+    start, end, days = _window(settings, a.date)
+    stats["window"] = {"start": start, "end": end, "days": days}
 
     cov, gaps, pending = build_coverage(cfg, settings, a.date, stats)
-    print("采集完成 %s：新增 raw=%d 去重跳过=%d | 待分析 raw=%d | 缺口=%d"
-          % (a.date, n_new, n_skip, len(pending), len(gaps)))
+    print("采集完成 %s：新增 raw=%d 去重跳过=%d | 待分析 raw=%d | 缺口=%d | 窗口 %s 至 %s（%d 天）"
+          % (a.date, n_new, n_skip, len(pending), len(gaps), start, end, days))
+    for ch_name in ("program", "search"):
+        st = stats.get(ch_name) or {}
+        if st and not st.get("skipped"):
+            print("  %s：区间内保留=%s 窗口外丢弃=%s 无日期丢弃=%s"
+                  % (ch_name, st.get("candidates", 0), st.get("skipped_out_of_window", 0),
+                     st.get("skipped_no_date", 0)))
     print("  覆盖：%s" % cov["events_by_cat"])
     for g in gaps[:8]:
         print("  GAP %s [%s/%s] %s" % (g["gap_id"], g["dim"], g["source"], g["reason"]))

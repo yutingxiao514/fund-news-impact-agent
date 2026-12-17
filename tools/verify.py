@@ -68,6 +68,7 @@ def verify_news(url, title, use_search=True, write_log=True):
     title = (title or "").strip()
     out = {"url": url, "title": title, "exists": "uncertain", "url_ok": False, "status": 0,
            "page_title": "", "match_score": 0.0, "search": {"configured": False, "hits": []},
+           "published": "", "published_src": "",
            "reason": "", "checked_at": datetime.datetime.now().isoformat(timespec="seconds")}
     if not title:
         out["exists"] = "no"
@@ -85,7 +86,8 @@ def verify_news(url, title, use_search=True, write_log=True):
 
     meta = fetch.fetch_page_meta(url)
     out.update({"status": meta.get("status", 0), "page_title": meta.get("page_title", ""),
-                "url_ok": bool(meta.get("ok")), "page_error": meta.get("error", "")})
+                "url_ok": bool(meta.get("ok")), "page_error": meta.get("error", ""),
+                "published": meta.get("published", ""), "published_src": meta.get("published_src", "")})
     corpus = " ".join([meta.get("page_title", ""), meta.get("description", ""),
                        meta.get("text", "")[:300]])
     score = max(cluster.title_sim(meta.get("page_title", ""), title), cluster.title_sim(corpus, title))
