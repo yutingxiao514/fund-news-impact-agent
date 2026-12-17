@@ -40,7 +40,7 @@ Copy-Item .env.example .env
 |---|---|
 | `DEEPSEEK_API_KEY` | DeepSeek API Key，用于新闻分析与对话助手；未填写则跳过自动分析 |
 | `DEEPSEEK_BASE_URL` | 默认 `https://api.deepseek.com`（OpenAI 兼容接口） |
-| `DEEPSEEK_MODEL` | 默认 `deepseek-chat` |
+| `DEEPSEEK_MODEL` | 默认 `deepseek-flash` |
 | `SEARCH_PROVIDER` | 搜索通道：`tavily`（默认）/ `serpapi` / `bing` |
 | `SEARCH_API_KEY` | 搜索 API Key；未填写则搜索通道降级，仅走程序抓取 |
 | `AGENT_IMPL` | 对话助手实现：`framework`（默认，Pydantic AI）/ `legacy`（手写循环，回退用） |
