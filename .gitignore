@@ -8,5 +8,9 @@ __pycache__/
 .env
 logs/
 
+# 对话助手运行期记录（会话与 trace，仅本地）
+db/conversations/
+db/trace/
+
 # 运行期自动生成的存档快照（每次 build 递增，无版本意义）
 assets/fundnews-db/*-v[0-9][0-9][0-9].json

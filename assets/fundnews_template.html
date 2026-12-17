@@ -849,7 +849,8 @@ function finishRefresh(){
 DB.meta.refreshedAt=DB.meta.refreshedAt||'—';
 
 /* ---------- 后端增强：对话补料 + 采集设置（仅 /api/ping 可用时显示入口） ---------- */
-var API_OK=false, CHAT_HIST=[], CUR_EVT=null;
+var API_OK=false, CHAT_HIST=[], CUR_EVT=null, CHAT_SESSION=null;
+try{CHAT_SESSION=localStorage.getItem('fn_chat_session')||null;}catch(e){}
 function api(path,opts){return fetch(path,opts).then(function(r){if(!r.ok)return r.text().then(function(t){throw new Error(t||('HTTP '+r.status))});return r.json()});}
 function initApi(){
   api('/api/ping').then(function(d){
@@ -873,8 +874,9 @@ function sendChat(){
   chatPush('user',txt);
   var tip=chatPush('sys','分析中…');
   var hist=CHAT_HIST.slice(-8);
-  api('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:txt,event_id:CUR_EVT,history:hist})}).then(function(r){
+  api('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:txt,event_id:CUR_EVT,history:hist,session_id:CHAT_SESSION})}).then(function(r){
     if(tip)tip.remove();
+    if(r.session_id){CHAT_SESSION=r.session_id;try{localStorage.setItem('fn_chat_session',CHAT_SESSION);}catch(e){}}
     CHAT_HIST.push({role:'user',content:txt});CHAT_HIST.push({role:'assistant',content:r.reply||''});
     chatPush('bot',r.reply||'（无回复）');
     if(r.actions&&r.actions.length){

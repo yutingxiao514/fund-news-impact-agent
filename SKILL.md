@@ -154,3 +154,13 @@ agent_created: true
 - `refresh_data.example.py`：刷新增量数据模板（`REFRESH_ITEMS` / `REFRESH_INST_GROUPS` / `apply_refresh` 按 URL 去重，5 标签板块下标）。
 - `interactive_template.html`：旧版 4-Tab / 旧 7 维度模板，仅兼容备用；5 标签流程一律用 `fundnews_template.html`。
 - `history_patterns.json`：本地历史规律库，长期沉淀，每次分析后追加更新。
+
+### server/ 与 tools/（本地服务与数据管线）
+- `server/app.py`：FastAPI 后端（页面、`/api/ping`、`/api/report`、`/api/settings`、`/api/run`、`/api/chat`、`/api/gaps`）；`/api/chat` 按 `AGENT_IMPL` 选实现（默认 `framework`，`legacy` 回退）。
+- `server/agent_fw.py`：对话助手 **Pydantic AI** 实现（工具注册、多步工具循环、依赖注入记录 `actions/mutated`）。
+- `server/agent.py`：legacy 手写 function-calling 循环（回退用）；`SYSTEM` 提示词两套实现共用。
+- `server/agent_tools.py`：7 个工具的唯一实现（list_gaps / search_news / read_page / verify_news / add_raw / reassess / get_event）。
+- `server/conversations.py`：会话持久化 `db/conversations/<date>.jsonl`；`server/trace.py`：每轮 trace `db/trace/<date>.jsonl`（仅本地）。
+- `tools/`：`collect.py`（双通道采集）、`analyze.py`（LLM 分类/观点/风险评级/聚类合并，`--limit 0` 全量）、`verify.py`（核实）、`cluster.py`、`export_report.py`、`lint.py`、`smoke.py` 等。
+- `tests/agent_cases.json` + `tests/run_agent_cases.py`：对话助手回归用例（临时库运行）。
+- 启动：`.venv\Scripts\python.exe -m uvicorn server.app:app --host 127.0.0.1 --port 8765`。

@@ -5,7 +5,7 @@
     .venv\\Scripts\\python.exe -m uvicorn server.app:app --host 127.0.0.1 --port 8765
 然后打开 http://127.0.0.1:8765/
 """
-import json, sys, datetime
+import json, os, time, sys, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -19,8 +19,32 @@ import llm
 import search
 import pipeline
 import scheduler
-import agent
+import conversations
+import trace
 import sources as S
+
+_IMPL_CACHE = {}
+
+
+def _agent_impl():
+    """按 AGENT_IMPL 选对话助手实现：framework（默认，Pydantic AI）| legacy（手写循环）。"""
+    name = (os.environ.get("AGENT_IMPL") or "framework").strip().lower()
+    if name not in _IMPL_CACHE:
+        if name == "legacy":
+            import agent as m
+            _IMPL_CACHE["name"] = "legacy"
+            _IMPL_CACHE["mod"] = m
+        else:
+            try:
+                import agent_fw as m
+                _IMPL_CACHE["name"] = "framework"
+                _IMPL_CACHE["mod"] = m
+            except Exception as e:  # 框架不可用时回退 legacy，保证服务可用
+                print("[chat] agent_fw 不可用，回退 legacy：%s" % e, flush=True)
+                import agent as m
+                _IMPL_CACHE["name"] = "legacy"
+                _IMPL_CACHE["mod"] = m
+    return _IMPL_CACHE["name"], _IMPL_CACHE["mod"]
 
 ASSETS = ROOT / "assets"
 app = FastAPI(title="FundNews Agent", version="2.0")
@@ -62,6 +86,7 @@ def ping():
     st = S.load_settings()
     return {"ok": True, "date": _latest_date(),
             "llm_configured": llm.available(), "search_configured": search.available(),
+            "agent_impl": _agent_impl()[0],
             "schedule": scheduler.status(), **_window_info(st)}
 
 
@@ -155,14 +180,40 @@ class ChatIn(BaseModel):
     message: str
     event_id: str | None = None
     history: list | None = None
+    session_id: str | None = None
 
 
 @app.post("/api/chat")
 def chat(inp: ChatIn):
-    res = agent.run_chat(inp.message, event_id=inp.event_id, history=inp.history)
+    impl_name, impl = _agent_impl()
+    session_id = inp.session_id or conversations.new_session_id()
+    history = inp.history
+    if not history:
+        history = conversations.load_history(session_id, limit=10)  # 刷新后从服务端恢复上下文
+    t0 = time.time()
+    res = impl.run_chat(inp.message, event_id=inp.event_id, history=history)
+    latency_ms = int((time.time() - t0) * 1000)
     if res.get("mutated"):
         r = pipeline.render_only()
         res["report_updated"] = r["ok"]
+    # 会话落库 + trace（仅本地文件）
+    try:
+        conversations.append_message(session_id, "user", inp.message)
+        conversations.append_message(
+            session_id, "assistant", res.get("reply", ""),
+            actions=[{"tool": a.get("tool"), "args": a.get("args") or {}} for a in res.get("actions", [])])
+        prompt_ver = ""
+        try:
+            prompt_ver = trace.prompt_version(getattr(impl, "SYSTEM", ""))
+        except Exception:
+            pass
+        trace.log_trace(session_id, inp.message, impl_name, actions=res.get("actions", []),
+                        reply=res.get("reply", ""), latency_ms=latency_ms,
+                        mutated=bool(res.get("mutated")), event_id=inp.event_id, prompt_ver=prompt_ver)
+    except Exception as e:
+        print("[chat] persist/trace failed: %s" % e, flush=True)
+    res["session_id"] = session_id
+    res["impl"] = impl_name
     return res
 
 

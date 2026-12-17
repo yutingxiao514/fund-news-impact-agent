@@ -1,12 +1,9 @@
 # -*- coding: utf-8 -*-
-"""对话智能体：LLM + 工具调用（查未收录新闻 / 核实并补料入库 / 改评级 / 查缺口），全部走既有 db 与工具。
+"""对话智能体（legacy 实现：手写 DeepSeek function-calling 循环）。
 
-两条主流程：
-  ① 分析网页未收录的新闻/事件：search_news（可抓正文）+ read_page → LLM 给出事实/分类/观点/风险评级(高中低+依据)/来源；
-     只读库、不入库，并问用户是否补充。
-  ② 用户要求补充新闻：必须有「标题 + 链接」→ verify_news 核实（抓页面 + 搜索交叉验证）→
-     通过后 add_raw 写入并分析 → 自动归入 5 标签板块（用户指定板块则按用户，不符时提示）。
-     exists=no 拒绝；uncertain 默认不入，用户二次确认后 confirm_unverified=true 才入并标 need_review。
+保留作为回退实现：设环境变量 AGENT_IMPL=legacy 时 /api/chat 使用本模块；
+默认实现见 server/agent_fw.py（Pydantic AI）。
+工具实现统一在 server/agent_tools.py，两套实现共用。
 """
 import json, sys, datetime
 from pathlib import Path
@@ -14,14 +11,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "server")]
 
-from common import DB, CATS, read_jsonl, append_jsonl, next_ids, all_days, url_hash, norm_url  # noqa: E402
 import llm  # noqa: E402
-import search  # noqa: E402
-import fetch  # noqa: E402
-import verify as V  # noqa: E402
-from ingest import ingest_raw  # noqa: E402
-
-LEVELS = ("high", "mid", "low")
+import agent_tools as T  # noqa: E402
+from agent_tools import _latest_date, _latest_assessment, _find_event  # noqa: E402
 
 TOOLS = [
     {"type": "function", "function": {
@@ -66,203 +58,6 @@ TOOLS = [
         "description": "查看某个事件的标题、观点、当前评级与依据",
         "parameters": {"type": "object", "properties": {"event_id": {"type": "string"}}, "required": ["event_id"]}}},
 ]
-
-
-def _latest_date():
-    try:
-        d = json.loads((DB / "meta.json").read_text(encoding="utf-8")).get("date")
-        if d:
-            return d
-    except Exception:
-        pass
-    days = all_days("events")
-    return days[-1] if days else datetime.date.today().isoformat()
-
-
-def _latest_assessment(event_id):
-    best = None
-    for day in all_days("assessments"):
-        for a in read_jsonl(DB / "assessments" / (day + ".jsonl")):
-            if a["event_id"] != event_id:
-                continue
-            if best is None or a.get("revision", 1) >= best.get("revision", 1):
-                best = a
-    return best
-
-
-def _find_event(event_id):
-    for day in all_days("events"):
-        for e in read_jsonl(DB / "events" / (day + ".jsonl")):
-            if e["event_id"] == event_id:
-                return e
-    return None
-
-
-def _find_raw_by_hash(h):
-    for day in all_days("raw_news"):
-        for r in read_jsonl(DB / "raw_news" / (day + ".jsonl")):
-            if r.get("url_hash") == h:
-                return r
-    return None
-
-
-def _event_of_raw(raw_id):
-    for day in all_days("events"):
-        for e in read_jsonl(DB / "events" / (day + ".jsonl")):
-            if raw_id in (e.get("member_raw_ids") or []):
-                return e
-    return None
-
-
-def tool_list_gaps(args):
-    date = args.get("date") or _latest_date()
-    p = DB / "gaps" / (date + ".json")
-    if not p.exists():
-        return {"date": date, "gaps": [], "pending_raw_ids": [], "note": "尚未生成缺口清单，先运行一次采集"}
-    d = json.loads(p.read_text(encoding="utf-8"))
-    return {"date": date, "gaps": d.get("gaps", []), "pending_raw_ids": d.get("pending_raw_ids", [])}
-
-
-def tool_search_news(args):
-    if not search.available():
-        return {"error": "未配置搜索 API（.env 的 SEARCH_API_KEY），无法自动检索；请直接让用户提供标题+链接"}
-    q = args.get("query", "")
-    res = search.search(q, num=6) or []
-    try:
-        read_top = int(args.get("read_top", 2) or 0)
-    except Exception:
-        read_top = 2
-    for r in res[:max(0, min(3, read_top))]:
-        u = r.get("url") or ""
-        if not u:
-            continue
-        meta = fetch.fetch_page_meta(u, timeout=10, max_chars=900)
-        r["page_ok"] = bool(meta.get("ok"))
-        r["page_title"] = meta.get("page_title", "")
-        r["page_text"] = (meta.get("description", "") + " " + meta.get("text", ""))[:700].strip()
-    return {"query": q, "results": res}
-
-
-def tool_read_page(args):
-    u = norm_url(args.get("url") or "")
-    if not u.startswith(("http://", "https://")):
-        return {"error": "url 不合法"}
-    meta = fetch.fetch_page_meta(u, timeout=12, max_chars=1500)
-    return {"url": u, "ok": bool(meta.get("ok")), "status": meta.get("status"),
-            "page_title": meta.get("page_title", ""), "description": meta.get("description", ""),
-            "text": meta.get("text", ""), "error": meta.get("error", "")}
-
-
-def tool_verify_news(args):
-    return V.verify_news(args.get("url") or "", args.get("title") or "")
-
-
-def tool_add_raw(args):
-    url = norm_url(args.get("url") or "")
-    title = (args.get("title") or "").strip()
-    if not url or not title:
-        return {"written": False,
-                "error": "缺少标题或链接：请向用户索要「标题 + 链接」（两者都要），收到后再调用 add_raw"}
-    if not url.startswith(("http://", "https://")):
-        return {"written": False, "error": "url 不合法（需 http/https）"}
-    v = V.verify_news(url, title)
-    if v.get("exists") == "no":
-        return {"written": False, "verified": False, "verify": v,
-                "error": "核实未通过：%s" % v.get("reason", "")}
-    if v.get("exists") == "uncertain" and not args.get("confirm_unverified"):
-        return {"written": False, "verified": False, "need_confirm": True, "verify": v,
-                "message": "无法核实这条新闻：%s。请告知用户，询问是否仍要录入；"
-                           "用户明确同意后再以 confirm_unverified=true 重新调用 add_raw（将标记 need_review 待复核）。"
-                           % v.get("reason", "")}
-
-    h = url_hash(url)
-    existed = _find_raw_by_hash(h)
-    if existed:
-        e = _event_of_raw(existed["raw_id"])
-        if e:
-            a = _latest_assessment(e["event_id"]) or {}
-            return {"written": False, "already_exists": True, "event_id": e["event_id"],
-                    "cat": e.get("cat"), "title": e.get("title"), "level": a.get("level"),
-                    "message": "该链接已收录，无需重复添加"}
-
-    date = _latest_date()
-    cat = args.get("cat") if args.get("cat") in CATS else None
-    try:
-        ingest_raw([{"url": url, "title": title, "summary": args.get("summary", ""),
-                     "source": {"name": args.get("source_name") or "用户补料", "type": "媒体", "stance": "媒体"},
-                     "published": date}], date=date, by="user", notes="对话补料")
-    except Exception as e:
-        return {"written": False, "error": "写入 raw_news 失败：%s" % e}
-    raw = _find_raw_by_hash(h)
-    if not raw:
-        return {"written": False, "error": "入库后未找到该条 raw"}
-    if not llm.available():
-        return {"written": True, "raw_id": raw["raw_id"],
-                "note": "已写入 raw_news；未配置 DEEPSEEK_API_KEY，暂未自动分析"}
-    import analyze
-    try:
-        res = analyze.analyze_one(raw, date, cat_override=cat,
-                                  force_review=(v.get("exists") == "uncertain"))
-    except Exception as e:
-        return {"written": True, "raw_id": raw["raw_id"], "error": "已入库但自动分析失败：%s" % e}
-    out = {"written": True, "verified": v.get("exists") == "yes",
-           "verify_reason": v.get("reason", ""),
-           "event_id": res["event_id"], "title": res["title"], "cat": res["cat"],
-           "cat_source": ("用户指定" if cat else "自动分类"),
-           "llm_cat": res.get("llm_cat", ""),
-           "level": res["level"], "view": res["view"], "risk_points": res["risk_points"],
-           "basis": res.get("basis", ""), "status": res.get("status", "created"),
-           "merge_reason": res.get("reason", "")}
-    if cat and res.get("llm_cat") and res.get("llm_cat") != res.get("cat"):
-        out["cat_note"] = "内容自动分类更接近「%s」，已按用户指定放入「%s」" % (res["llm_cat"], res["cat"])
-    if res.get("need_review") or v.get("exists") == "uncertain":
-        out["need_review"] = True
-    return out
-
-
-def tool_reassess(args):
-    ev = _find_event(args["event_id"])
-    if not ev:
-        return {"error": "未找到事件 %s" % args["event_id"]}
-    lv = args.get("level")
-    if lv not in LEVELS:
-        return {"error": "level 只能是 high/mid/low"}
-    basis = (args.get("basis") or "").strip()
-    if not basis:
-        return {"error": "必须给一句话依据 basis（文字说明）"}
-    old = _latest_assessment(ev["event_id"]) or {}
-    date = _latest_date()
-    ids = [a["assessment_id"] for day in all_days("assessments")
-           for a in read_jsonl(DB / "assessments" / (day + ".jsonl"))]
-    new = {
-        "assessment_id": next_ids("as", date, ids, 1)[0],
-        "event_id": ev["event_id"], "date": date, "level": lv,
-        "view": old.get("view") or [], "risk_points": old.get("risk_points") or [],
-        "evidence_urls": old.get("evidence_urls") or [ev.get("url", "")],
-        "assessor": "user", "revision": int(old.get("revision", 1)) + 1,
-        "reason": "对话中由用户修订评级", "reason_source": "manual",
-        "basis": basis, "pattern_key": old.get("pattern_key", ""),
-    }
-    append_jsonl(DB / "assessments" / (date + ".jsonl"), [new])
-    return {"event_id": ev["event_id"], "old_level": old.get("level"), "new_level": lv,
-            "revision": new["revision"], "basis": basis, "assessment_id": new["assessment_id"]}
-
-
-def tool_get_event(args):
-    ev = _find_event(args["event_id"])
-    if not ev:
-        return {"error": "未找到事件 %s" % args["event_id"]}
-    a = _latest_assessment(ev["event_id"]) or {}
-    return {"event_id": ev["event_id"], "title": ev.get("title"), "cat": ev.get("cat"),
-            "summary": ev.get("summary"), "view": a.get("view"), "level": a.get("level"),
-            "risk_points": a.get("risk_points"), "basis": a.get("basis"), "revision": a.get("revision"),
-            "url": ev.get("url")}
-
-
-HANDLERS = {"list_gaps": tool_list_gaps, "search_news": tool_search_news,
-            "read_page": tool_read_page, "verify_news": tool_verify_news,
-            "add_raw": tool_add_raw, "reassess": tool_reassess, "get_event": tool_get_event}
-MUTATING = {"add_raw", "reassess"}
 
 SYSTEM = """你是 FundNews 的基金新闻分析助手（专业基金从业人员视角，面向投研/合规/产品/运营）。
 能力与边界：
@@ -322,10 +117,10 @@ def run_chat(message, event_id=None, history=None):
             except Exception:
                 args = {}
             try:
-                res = HANDLERS[fn](args) if fn in HANDLERS else {"error": "未知工具 %s" % fn}
+                res = T.call_tool(fn, args)
             except Exception as e:
                 res = {"error": str(e)}
-            if fn in MUTATING and "error" not in res and res.get("written", True):
+            if T.is_mutated(fn, res):
                 mutated = True
             actions.append({"tool": fn, "args": args, "result": res})
             msgs.append({"role": "tool", "tool_call_id": tc.get("id", fn),
