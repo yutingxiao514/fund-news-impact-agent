@@ -87,7 +87,7 @@ def collect_program(cfg, settings, date):
     for src in cfg["sources"]:
         if not S.source_enabled(src, settings):
             continue
-        if (src.get("crawl") or {}).get("kind") not in ("list", "rss", "json_state"):
+        if (src.get("crawl") or {}).get("kind") not in ("list", "rss", "json_state", "json_api"):
             continue
         try:
             cands = fetch.fetch_source(src)

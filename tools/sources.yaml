@@ -1,7 +1,7 @@
 # FundNews 采集源配置（机器可读版，对应 references/来源清单.md）
-# kind: list=列表页锚点抓取 | rss=订阅源 | json_state=页面内嵌 JSON（var <json_var> = [...]）| agent=无稳定 feed，走搜索 API 通道
+# kind: list=列表页锚点抓取 | rss=订阅源 | json_state=页面内嵌 JSON（var <json_var> = [...]）| json_api=公开 JSON 接口 | agent=无稳定 feed，走搜索 API 通道
 version: 1
-updated: "2026-12-16"
+updated: "2026-12-18"
 
 blacklist:
   - guba.eastmoney.com
@@ -18,7 +18,8 @@ keywords:
   - 私募
   - 资管
   - ETF
-  - REIT
+  - REITs
+  - 固收
   - 证监会
   - 基金业协会
   - 中基协
@@ -43,8 +44,8 @@ keywords:
   - 基金经理
   - 日股
   - 韩股
-  - 日韩股市
-  - 日韩市场
+  - 日本
+  - 韩国
   - 人工智能
   - 具身智能
   - 退休
@@ -52,6 +53,16 @@ keywords:
   - 欧洲
   - 芯片
   - 美国
+  - 石油
+  - 能源
+  - 金融
+  - 保险
+  - 银行
+  - 英伟达
+  - 科技股
+  - 原油
+  - MLF
+  - LPR 
 
 sources:
   - id: amac
@@ -153,8 +164,10 @@ sources:
     stance: 媒体
     enabled: true
     crawl:
-      kind: agent
-      url: https://finance.eastmoney.com/
+      kind: list                 # 基金要闻列表页锚点抓取（文章 URL 自带 YYYYMMDD 日期）
+      url: https://fund.eastmoney.com/a/cjjyw.html
+      limit: 50
+      exclude: "基金销售机构|csrc\\.gov\\.cn"
 
   - id: jin10
     name: 金十数据
@@ -166,6 +179,32 @@ sources:
     crawl:
       kind: agent
       url: https://xnews.jin10.com/
+
+  - id: tonghuashun
+    name: 同花顺
+    domain: 10jqka.com.cn
+    tier: 3
+    type: 媒体
+    stance: 媒体
+    enabled: true
+    crawl:
+      kind: json_api              # 同花顺公开实时新闻接口（无需 Cookie / hexin-v）
+      url: https://news.10jqka.com.cn/tapp/news/push/stock/
+      params:
+        page: 1
+        tag: ""
+        track: website
+        pagesize: 20
+      headers:
+        Referer: https://news.10jqka.com.cn/realtimenews.html
+      items_path: data.list
+      fields:
+        title: title
+        url: url
+        summary: digest
+        published: ctime
+      origin: https://news.10jqka.com.cn
+      limit: 20
 
   - id: sina
     name: 新浪财经
@@ -195,23 +234,33 @@ search_queries:
     - "证监会 央行 公募基金 监管 新规 {date} 中国基金报"
     - "中央经济工作会议 降准降息 公募 长期资金 {date}"
     - "基金业协会 私募 自律规则 行业统计 {date}"
+    - "公开市场操作 流动性 存款利率 汇率政策 {date}"
+    - "国债 地方债 专项债 赤字 {date}"
   市场资金:
     - "A股 沪指 收盘 成交额 板块 {date}"
     - "10年期国债收益率 债市 资金面 DR001 {date}"
     - "ETF 资金净流入 南向资金 震荡 反弹 {date}"
-  行业产业:
     - "公募基金 新发 清盘 统计 {date} 中国基金报"
     - "摊余成本法债基 REITs 扩容 {date}"
     - "私募 管理规模 注销 {date}"
+    - "公募基金 新发 清盘 统计 {date} 东方财富网"
+  行业产业:
+    - "新能源、半导体、医药、消费、地产 {date}"
+    - "军工、煤炭、有色、化工、电力 {date}"
     - "半导体 新能源 医药 AI 行业 供需 产销 景气 {date}"
-    
+    - "行业营收 行业利润 产销数据 订单 开工 {date}"
   公司主体:
     - "基金公司 董事长 总经理 变更 退休 {date}"
     - "证监局 私募 警示函 处罚 {date}"
     - "基金 清盘 限购 公告 {date}"
+    - "业绩预告 年报 季报 {date}"
+    - "诉讼 暴雷 合同 退市 {date}"
+    - "回购 减持 增持 并购重组 股权激励 {date}"
+
   海外跨境:
     - "美联储 加息 降息 点阵图 {date}"
     - "美股 纳斯达克 收盘 {date}"
     - "黄金 美元指数 全球市场 {date}"
     - "日股 韩股 日韩市场 日韩股市 {date}"
-    - "欧洲央行 日央行 海外经济数据 CPI 非农 地缘经济 {日期}"
+    - "欧洲央行 日央行 海外经济数据 CPI 非农 地缘经济 {date}"
+    

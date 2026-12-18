@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""程序抓取通道：抓列表页锚点 / RSS，返回标题+链接候选（不落库，由 collect.py 入库）。"""
-import re
+"""程序抓取通道：抓列表页锚点 / RSS / 页面内嵌 JSON / 公开 JSON 接口，返回标题+链接候选（不落库，由 collect.py 入库）。"""
+import datetime, re
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit
 
@@ -51,6 +51,17 @@ def fetch_page(url, timeout=15):
         r = c.get(url)
         r.raise_for_status()
         return _decode(r.content, r.headers)
+
+
+def fetch_json(url, params=None, headers=None, timeout=15):
+    """请求公开 JSON 接口（如同花顺实时新闻），返回解析后的 JSON 对象。"""
+    import httpx
+    h = {"User-Agent": UA}
+    h.update(headers or {})
+    with httpx.Client(follow_redirects=True, timeout=timeout, headers=h) as c:
+        r = c.get(url, params=params or None)
+        r.raise_for_status()
+        return r.json()
 
 
 _TITLE_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.S | re.I)
@@ -199,9 +210,63 @@ def parse_json_state(html, var="initialData", base=None, limit=50):
     return out
 
 
+def _to_pub_date(v):
+    """接口发布时间：Unix 时间戳（秒/毫秒，按北京时间转日期）或日期文本 → YYYY-MM-DD。"""
+    if v is None:
+        return ""
+    s = str(v).strip()
+    if re.match(r"^\d{10}$", s) or re.match(r"^\d{13}$", s):
+        ts = int(s)
+        if ts > 10 ** 11:
+            ts //= 1000
+        try:
+            tz = datetime.timezone(datetime.timedelta(hours=8))
+            return datetime.datetime.fromtimestamp(ts, tz).date().isoformat()
+        except (ValueError, OverflowError, OSError):
+            return ""
+    d, _ = dates.parse_date_text(s)
+    return d or ""
+
+
+def parse_json_api(payload, crawl, src=None, limit=50):
+    """解析公开 JSON 接口返回的新闻列表（如同花顺 /tapp/news/push/stock/）。
+
+    crawl 配置：items_path（点号路径，默认 data.list）、fields（title/url/summary/published
+    字段名映射）、origin（相对链接拼接用）。返回 [{title, url, summary, published}]。"""
+    path = str(crawl.get("items_path") or "data.list")
+    cur = payload
+    for key in path.split("."):
+        cur = cur.get(key) if isinstance(cur, dict) else None
+        if cur is None:
+            break
+    if not isinstance(cur, list):
+        return []
+    f = crawl.get("fields") or {}
+    origin = crawl.get("origin") or crawl.get("base") or ""
+    if not origin and src is not None:
+        origin = "https://" + (src.get("domain") or "")
+    out = []
+    for x in cur:
+        if not isinstance(x, dict):
+            continue
+        title = str(x.get(f.get("title", "title")) or "").strip()
+        u = str(x.get(f.get("url", "url")) or "").strip()
+        if not title or not u:
+            continue
+        if origin and u.startswith("/"):
+            u = origin.rstrip("/") + u
+        out.append({"title": title, "url": u,
+                    "summary": str(x.get(f.get("summary", "summary")) or "").strip(),
+                    "published": _to_pub_date(x.get(f.get("published", "published")))})
+        if len(out) >= limit:
+            break
+    return out
+
+
 def fetch_source(src, limit=40):
     """按 sources.yaml 的 crawl 配置抓一个源；返回候选列表。失败抛异常由上层记录。
-    kind=list：<a> 锚点列表；kind=rss：订阅源；kind=json_state：页面内嵌 JSON（var <json_var> = [...]）。"""
+    kind=list：<a> 锚点列表；kind=rss：订阅源；kind=json_state：页面内嵌 JSON（var <json_var> = [...]）；
+    kind=json_api：公开 JSON 接口（如同花顺实时新闻，字段映射由 crawl.fields / items_path 指定）。"""
     crawl = src.get("crawl") or {}
     kind = crawl.get("kind")
     url = crawl.get("url")
@@ -209,8 +274,11 @@ def fetch_source(src, limit=40):
         limit = int(crawl.get("limit") or limit)
     except (TypeError, ValueError):
         pass
-    if not url or kind not in ("list", "rss", "json_state"):
+    if not url or kind not in ("list", "rss", "json_state", "json_api"):
         return []
+    if kind == "json_api":
+        payload = fetch_json(url, params=crawl.get("params"), headers=crawl.get("headers"))
+        return parse_json_api(payload, crawl, src=src, limit=limit)
     text = fetch_page(url)
     if kind == "rss":
         return parse_rss(text, limit=limit)
