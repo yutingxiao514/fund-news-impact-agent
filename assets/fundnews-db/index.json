@@ -42,13 +42,13 @@
     },
     {
       "date": "2026-12-18",
-      "dbId": "DB-20261218-053",
+      "dbId": "DB-20261218-064",
       "file": "2026-12-18.json",
       "window": "2026-12-12 至 2026-12-18",
       "windowDays": 7,
       "windowStart": "2026-12-12",
       "windowEnd": "2026-12-18",
-      "newsCount": 277,
+      "newsCount": 299,
       "impactEvents": 6,
       "historyPatterns": 5,
       "sections": [

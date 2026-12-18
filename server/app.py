@@ -176,6 +176,12 @@ def run_status(job_id: str):
     return job
 
 
+@app.get("/api/runs")
+def list_runs(limit: int = 50):
+    """采集记录：手动采集与定时采集的历史（最近在前）。"""
+    return {"runs": pipeline.load_history(limit=limit)}
+
+
 class ChatIn(BaseModel):
     message: str
     event_id: str | None = None

@@ -15,6 +15,7 @@
     py -3 tools/analyze.py --date 2026-12-17 --no-merge   # 只分析不合并
 """
 import argparse, datetime, json, sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -38,7 +39,7 @@ SYSTEM = """你是专业基金从业人员（公募/资管视角），对一条�
 }
 规则：
 1. 5 标签唯一：宏观政策=货币财政与全市场制度；市场资金=行情/资金/债市/汇率商品盘面；行业产业=行业供需与行业统计；公司主体=单家公司公告/人事/处罚/产品；海外跨境=海外央行/数据/股市/地缘。
-2. view 必须 2~3 句，每句一句话，结论先行：方向判断、核心逻辑、受益/受损方。
+2. view 必须 1~3 句，每句一句话，结论先行：方向判断、核心逻辑、受益/受损方。
 3. 风险：有风险才写 risk（level 三档 + 每条一句话的 points + 一句话 basis 文字说明）；无风险写 null，禁止硬凑低风险。
 4. 事实必须来自给定原文标题与摘要，不得编造数据或链接；信息不足时 need_review=true 且 risk 可保守。
 5. 不使用任何打分、分数、百分比评级。"""
@@ -61,11 +62,8 @@ def _existing_ids(kind):
     return out
 
 
-def analyze_one(raw, date, allow_merge=True, cat_override=None, force_review=False):
-    """分析一条 raw。返回统一 dict：
-    {"status":"merged"|"created", "event_id","title","cat","llm_cat","level","view","risk_points","basis","reason"}
-    cat_override：用户指定板块（5 标签之一）时覆盖自动分类；llm_cat 始终记录自动分类结果。
-    force_review：强制标记 need_review（如未核实链接经用户确认后录入）。"""
+def _llm_analyze(raw, date):
+    """调 LLM 产出单条 raw 的结构化分析（不读写库，可多线程并发调用）。"""
     user = "来源：%s\n标题：%s\n摘要/片段：%s\n日期：%s" % (
         (raw.get("source") or {}).get("name", "未知"), raw.get("title", ""),
         raw.get("summary", "") or "（无摘要，仅标题）", raw.get("published") or date)
@@ -73,12 +71,9 @@ def analyze_one(raw, date, allow_merge=True, cat_override=None, force_review=Fal
     cat = d.get("cat")
     if cat not in CATS:
         raise ValueError("LLM 返回非法 cat=%r" % cat)
-    llm_cat = cat
-    if cat_override in CATS:
-        cat = cat_override
     view = [str(x).strip() for x in (d.get("view") or []) if str(x).strip()]
-    if not (2 <= len(view) <= 3):
-        raise ValueError("view 需 2~3 句，实际 %d" % len(view))
+    if not (1 <= len(view) <= 3):
+        raise ValueError("view 需 1~3 句，实际 %d" % len(view))
     risk = d.get("risk")
     level, points, basis = "unrated", [], ""
     if isinstance(risk, dict) and risk.get("level") in ("high", "mid", "low"):
@@ -87,6 +82,23 @@ def analyze_one(raw, date, allow_merge=True, cat_override=None, force_review=Fal
         if not points or not basis:
             raise ValueError("有 level 但缺 risk points 或 basis")
         level = risk["level"]
+    return {"d": d, "llm_cat": cat, "view": view, "level": level,
+            "points": points, "basis": basis}
+
+
+def analyze_one(raw, date, allow_merge=True, cat_override=None, force_review=False, pre=None):
+    """分析一条 raw。返回统一 dict：
+    {"status":"merged"|"created", "event_id","title","cat","llm_cat","level","view","risk_points","basis","reason"}
+    cat_override：用户指定板块（5 标签之一）时覆盖自动分类；llm_cat 始终记录自动分类结果。
+    force_review：强制标记 need_review（如未核实链接经用户确认后录入）。
+    pre：已由 _llm_analyze 预取的分析结果（并发批处理时传入，避免重复调 LLM）。"""
+    if pre is None:
+        pre = _llm_analyze(raw, date)
+    d = pre["d"]
+    llm_cat = pre["llm_cat"]
+    cat = cat_override if cat_override in CATS else llm_cat
+    view = pre["view"]
+    level, points, basis = pre["level"], pre["points"], pre["basis"]
 
     # ---- 聚类合并：同类别 + 标题相似候选 → LLM 按 M1–M6 确认 ----
     if allow_merge:
@@ -172,10 +184,24 @@ def main():
         return
     todo = raws if a.limit <= 0 else raws[:a.limit]
     print("待分析 raw=%d 条，本轮处理 %d 条" % (len(raws), len(todo)))
+    # 第一阶段：并发预取 LLM 分析结果（最耗时的网络等待并行；只调模型不写库）
+    workers = min(4, len(todo))
+    pre = {}
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        futs = [(r, ex.submit(_llm_analyze, r, a.date)) for r in todo]
+        for r, fut in futs:
+            try:
+                pre[r["raw_id"]] = (True, fut.result())
+            except Exception as e:
+                pre[r["raw_id"]] = (False, e)
+    # 第二阶段：按原顺序串行落库 + 聚类合并（保证编号/文件写入不冲突）
     ok = merged = fail = 0
     for r in todo:
+        done, val = pre[r["raw_id"]]
         try:
-            res = analyze_one(r, a.date, allow_merge=not a.no_merge)
+            if not done:
+                raise val
+            res = analyze_one(r, a.date, allow_merge=not a.no_merge, pre=val)
             ok += 1
             if res["status"] == "merged":
                 merged += 1

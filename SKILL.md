@@ -99,8 +99,8 @@ agent_created: true
 
 1. **默认版式 FundNews**：复制 `assets/fundnews_template.html`，把 `__DATA_JSON__` 占位符替换为完整数据对象，字段：`meta`（date/window/dbId/newsCount/archiveCount/hero）、`sections`（5 标签新闻，每条补 `id`/`cat`/`si`）、`impacts`、`histories`、`institutions`、`method`、`instNotes`。`assets/report_data.example.py` 是完整数据对象模板（`build_fundnews.py` 依赖同名 `report_data` 模块，实跑时按本期检索结果改写该文件）；`assets/build_fundnews.py` 负责补 id（并按日期倒序排序，最新在前）/写存档/替换占位符生成 `fundnews.html`。旧 `interactive_template.html` 仅作兼容备用。数据字段示例见 `references/输出规范.md`。
 2. 页面结构固定：顶部 Logo + 搜索框 + 刷新/关于图标；6 个板块导航（首页 / 宏观政策 / 市场资金 / 行业产业 / 公司主体 / 海外跨境）；首页为「头条 Headlines + 焦点 Focus」双栏；点击新闻标题进详情视图，顺序固定为 **标题 → 事件概括 → 观点（分点）→ 风险（等级徽章 + 分条）→ 机构观点（仅链接，可选）**，历史事件与结果推演不再展示。
-   - **观点分点简洁（每条必填）**：详情页的「观点」以 2~3 个短句分点呈现，每条一句话（方向判断 / 逻辑支撑 / 受益受损），不做三段传导链堆叠。`view` 是每条新闻的必填字段，Agent 在 Phase 4 为**每一条新闻**写入，不允许留空；模板 `viewFor(item)` 优先读 `item.view`，仅当旧数据缺失时才从影响分析兜底拼接。
-   - **风险条件化 + 等级徽章**：每条新闻带可选 `risk` 字段（`level`: high/mid/low + `points[]`: 风险点列表）。**有风险才展示「风险」块**，带等级徽章（高风险红/中风险橙/低风险绿）+ 分条风险点；无风险则整块不显示。`risk` 由 Agent 在 Phase 4 按三维度判断产出（`level` + `points[]` + 可选 `basis` 文字说明，不使用打分/评分卡）；`build_fundnews.py` 对缺失 `risk` 的旧数据按同套规则兜底提取。
+   - **观点分点简洁（每条必填）**：详情页的「观点」以 1~3 个短句分点呈现，每条一句话（方向判断 / 逻辑支撑 / 受益受损），不做三段传导链堆叠。`view` 是每条新闻的必填字段，Agent 在 Phase 4 为**每一条新闻**写入，不允许留空；模板 `viewFor(item)` 优先读 `item.view`，仅当旧数据缺失时才从影响分析兜底拼接。
+   - **风险条件化 + 等级徽章**：每条新闻带可选 `risk` 字段（`level`: high/mid/low + `points[]`: 风险点列表）。**有风险才展示「风险」块**，带等级徽章（高风险红/中风险橙/低风险绿）+ 分条风险点；无风险则整块不显示。`risk` 由 Agent 在 Phase 4 按三维度判断产出（`level` + `points[]` + `basis` 一句话文字说明；有风险等级时 `basis` 必填，不使用打分/评分卡）；`build_fundnews.py` 对缺失 `risk` 的旧数据按同套规则兜底提取。
    - **机构观点仅链接**：机构观点只渲染「机构名 + 原文链接」，不放观点内容；无机构观点则省略该区块。
 3. 配色：默认**易方达风格蓝色系**（`--brand:#0b5cab`），涨红跌绿为语义色不改；刷新按钮触发全流程重跑动画并递增存档版本（localStorage）；所有原文链接 `target="_blank"`；页面内搜索实时过滤；统计数字由脚本计算。
 4. **新闻数据库存档**：每期把完整数据写入 `<workspace>/news-digest-output/fundnews-db/<YYYY-MM-DD>.json`，并更新该目录的 `index.json`（对象结构，`issues` 数组按日期排序，兼容重跑）；HTML 内展示存档编号、累计期数，并提供「导出本期数据」按钮。
@@ -138,7 +138,7 @@ agent_created: true
 - `检索模板.md`：5 标签 + 历史专项 WebSearch query 模板与专文核验技巧。
 - `分类与边界规则.md`：封闭 5 标签定义 + 互斥判定标准 + 边界裁决表 + 输出 schema（v3.0）。
 - `事件聚类规则.md`：M1–M6 硬证据 + 分类型时间窗 + X1–X10 拆分 + 簇结构与统计口径（v2.0）。
-- `影响分析框架.md`：事实锚点 → 大类资产/行业/公司三层影响 → 多方评价的三段式与避坑顺序。
+- `影响分析框架.md`：观点（1~3 句必填）→ 风险（高中低三档 + 风险点 + basis）两段式与避坑顺序。
 - `历史规律库说明.md`：历史对照方法、规律库结构、写入格式与去重规则。
 - `输出规范.md`：交互 HTML 数据结构（newsSections / impactSections / historySections / instSections）与示例、校验命令。
 

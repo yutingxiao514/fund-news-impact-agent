@@ -95,8 +95,8 @@ def main():
     for s in data["assessments"]:
         by_event.setdefault(s["event_id"], []).append(s)
         v = s.get("view") or []
-        if not (2 <= len(v) <= 3):
-            errors.append("[%s] %s view 需 2~3 句，实际 %d" % (s["_at"], s["assessment_id"], len(v)))
+        if not (1 <= len(v) <= 3):
+            errors.append("[%s] %s view 需 1~3 句，实际 %d" % (s["_at"], s["assessment_id"], len(v)))
         for j, line in enumerate(v):
             if not str(line).strip():
                 errors.append("[%s] %s view[%d] 为空" % (s["_at"], s["assessment_id"], j))
@@ -123,7 +123,7 @@ def main():
             errors.append("[%s] event %s merged_into=%s 形成链式合并（应直接指向最终事件）"
                           % (e["_at"], e["event_id"], into))
 
-    # 风险评级：有档位必须有文字风险点；pattern_key 须在规律库中存在
+    # 风险评级：有档位必须有文字风险点、basis 必填；pattern_key 须在规律库中存在
     hp = json.loads((ROOT / "assets" / "history_patterns.json").read_text(encoding="utf-8"))
     known_patterns = {p.get("pattern_key") for p in hp.get("patterns", [])}
     for s in data["assessments"]:
@@ -131,7 +131,7 @@ def main():
         if pk and pk not in known_patterns:
             errors.append("[%s] %s pattern_key=%r 不在 history_patterns.json" % (s["_at"], s["assessment_id"], pk))
         if s.get("level") in ("high", "mid", "low") and not str(s.get("basis", "")).strip():
-            warns.append("[%s] %s 已评级但缺少文字说明 basis" % (s["_at"], s["assessment_id"]))
+            errors.append("[%s] %s 已评级但缺少必填的文字说明 basis" % (s["_at"], s["assessment_id"]))
 
     # URL 铁律
     for kind in ("raw_news", "events"):

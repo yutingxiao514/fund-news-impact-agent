@@ -91,6 +91,16 @@ main{max-width:1200px;margin:auto;padding:28px 24px 70px;min-height:70vh}
 .fi-meta .plus{color:var(--brand);font-weight:600}
 .fi-snippet{font-size:13px;color:#777;line-height:1.6;margin-top:7px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 
+/* 首页事件小标（利好/利空 + 风险等级 + 理由） */
+.home-tags{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:10px}
+.home-tags .htag{font-size:12px;font-weight:700;padding:3px 8px;border-radius:4px;line-height:1.4;white-space:nowrap}
+.htag.bull,.htag.risk-high{color:#c0392b;background:#fdecea}
+.htag.bear,.htag.risk-low{color:#1e7e34;background:#e8f5e9}
+.htag.flat,.htag.risk-none{color:#666;background:#f1f3f5}
+.htag.risk-mid{color:#b45309;background:#fff4e5}
+.home-reason{font-size:12px;color:#777;line-height:1.6;margin-top:6px}
+.home-reason b{color:#555;font-weight:600}
+
 /* Section list page */
 .news-row{padding:18px 0;border-bottom:1px solid var(--line);position:relative;cursor:pointer;transition:.15s}
 .news-row:hover{padding-left:8px;background:var(--brand-soft2)}
@@ -100,6 +110,10 @@ main{max-width:1200px;margin:auto;padding:28px 24px 70px;min-height:70vh}
 .news-row h3{font-size:19px;line-height:1.45;font-weight:700;margin-bottom:8px;padding-right:30px}
 .news-row:hover h3{color:var(--brand)}
 .news-row .sum{font-size:14px;line-height:1.7;color:#666;padding-right:30px}
+.news-row .nr-risk{display:flex;align-items:flex-start;gap:9px;margin-top:10px;flex-wrap:wrap}
+.news-row .nr-risk .rlvl{display:inline-block;font-size:12px;font-weight:700;padding:3px 10px;border-radius:12px;white-space:nowrap}
+.news-row .nr-reason{font-size:13px;color:#7a6a6a;line-height:1.7}
+.news-row .nr-reason b{color:#555;font-weight:600}
 .news-row .srcs{font-size:12px;color:var(--muted);margin-top:9px}
 .news-row .arrow{position:absolute;right:4px;top:22px;color:#ccc;font-size:20px}
 .news-row:hover .arrow{color:var(--brand)}
@@ -186,7 +200,7 @@ main{max-width:1200px;margin:auto;padding:28px 24px 70px;min-height:70vh}
 .ded-item .chain.muted{color:#9aa3ad;font-size:12px}
 .d-footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);font-size:12px;color:#999;line-height:1.8}
 
-/* ---------- 观点（分点 2~3 句） ---------- */
+/* ---------- 观点（分点 1~3 句） ---------- */
 .view-points{display:flex;flex-direction:column;gap:9px}
 .vp-item{display:flex;align-items:flex-start;gap:11px;font-size:15px;line-height:1.75;color:var(--ink2)}
 .vp-item .vp-dot{flex-shrink:0;width:6px;height:6px;border-radius:50%;background:var(--brand);margin-top:10px}
@@ -292,6 +306,24 @@ body.api-on .api-only{display:inline-flex}
 .set-actions button.primary{background:var(--brand);color:#fff;border-color:var(--brand)}
 .set-log{margin-top:12px;font-size:12px;color:#666;background:#f7f8fa;border-radius:8px;padding:9px 11px;max-height:130px;overflow:auto;white-space:pre-wrap;display:none}
 .set-tip{font-size:12px;color:#999}
+/* 采集记录 */
+.set-history{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
+.set-history-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:13px}
+.set-history-head b{color:#333;font-size:13px}
+.set-history-list{display:flex;flex-direction:column;gap:8px;max-height:230px;overflow-y:auto}
+.run-item{border:1px solid var(--line);border-radius:8px;background:#fbfcfd;font-size:12px}
+.run-item summary{list-style:none;cursor:pointer;padding:8px 10px;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.run-item summary::-webkit-details-marker{display:none}
+.run-item summary::after{content:"展开日志 ▾";margin-left:auto;color:var(--brand);font-size:11px}
+.run-item[open] summary::after{content:"收起 ▴"}
+.run-time{color:#666;font-weight:600}
+.run-badge{display:inline-block;padding:1px 6px;border-radius:4px;font-size:11px;font-weight:600}
+.run-badge.done{color:#1e7e34;background:#e8f5e9}
+.run-badge.failed{color:#c0392b;background:#fdecea}
+.run-badge.manual{color:var(--brand);background:var(--brand-soft)}
+.run-badge.scheduled{color:#7a5b00;background:#fff4e5}
+.run-summary{color:#666;line-height:1.6;padding:0 10px 8px;word-break:break-all}
+.run-log{margin:0;padding:8px 10px;border-top:1px dashed var(--line);background:#f7f8fa;font-size:11px;line-height:1.6;color:#555;max-height:150px;overflow:auto;white-space:pre-wrap;border-radius:0 0 8px 8px}
 </style>
 </head>
 <body>
@@ -303,7 +335,7 @@ body.api-on .api-only{display:inline-flex}
       <div class="brand-name">Fund<span>News</span></div>
     </div>
     <div class="searchbox">
-      <input id="searchInput" type="text" placeholder="搜索新闻、机构、事件关键词…" oninput="onSearch(this.value)" onkeydown="if(event.key==='Enter')onSearch(this.value)">
+      <input id="searchInput" type="text" placeholder="搜索新闻、事件关键词…" oninput="onSearch(this.value)" onkeydown="if(event.key==='Enter')onSearch(this.value)">
       <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
     </div>
     <button class="icon-btn" id="refreshBtn" onclick="startRefresh()" title="重新爬取新闻与数据，更新展示产物">
@@ -329,10 +361,10 @@ body.api-on .api-only{display:inline-flex}
   <div class="about-box">
     <button class="about-close" onclick="hideAbout()">×</button>
     <h3>关于 FundNews</h3>
-    <p>FundNews 是基金新闻影响分析 Agent 的交互研报界面。每期自动收集宏观政策、市场资金、行业产业、公司主体、海外跨境 5 大标签的专文新闻，并对关键事件做「事件总结 → 机构观点 → 影响分析 → 历史事件」穿透。</p>
+    <p>FundNews 是基金新闻影响分析 Agent 的交互研报界面。每期自动收集宏观政策、市场资金、行业产业、公司主体、海外跨境 5 大标签的专文新闻，并对关键事件做「事件总结 → 观点 → 风险 → 历史事件」穿透。</p>
     <ul>
       <li><b>数据存档</b>：本期 <span id="aboutDb"></span>，数据已写入本地新闻数据库，支持导出。</li>
-      <li><b>机构观点按需呈现</b>：仅当事件有直接关联的机构研报/观点原文时才显示「机构观点」区块，此时主按钮跳机构分析原文；无机构观点时不显示该区块，改以「结果推演」呈现影响传导。</li>
+      <li><b>观点与风险分层</b>：每条新闻必配观点，有风险时才展示风险等级、风险点与一句话评级依据。</li>
       <li><b>重新爬取新闻与数据</b>：点击顶部循环箭头按钮重走「检索新闻 → 分类聚类 → 影响分析 → 历史对照 → 写存档并更新展示产物」流程并递增存档版本。最近一次由 Agent 联网实跑时间见存档卡片。</li>
       <li><b>链接铁律</b>：每条新闻只指向原文专文，早报/周报/合集页不作为来源。</li>
       <li><b>事实与推演分离</b>：标注【推演】者为逻辑推演，非既成事实。</li>
@@ -349,7 +381,7 @@ body.api-on .api-only{display:inline-flex}
     <button onclick="toggleChat(false)" title="关闭">×</button>
   </div>
   <div class="chat-body" id="chatBody">
-    <div class="chat-msg bot">可以直接对我说：<br>· 问网页没收录的新闻/事件：我会检索并分析（不自动入库）<br>· 补充新闻：请提供「标题 + 链接」，我会先核实真实性，再分析并加入对应板块<br>· 本期漏了什么？（缺口清单）<br>· 把这条风险从 mid 改成 high，依据是……</div>
+    <div class="chat-msg bot">可以直接对我说：<br>· 问网页没收录的新闻/事件：我会检索并分析（不自动入库）<br>· 补充新闻：请提供「标题 + 链接」，我会先核实真实性，再分析并加入对应板块</div>
   </div>
   <div class="chat-foot">
     <input id="chatInput" placeholder="问未收录的新闻 / 提供标题+链接补充…" onkeydown="if(event.key==='Enter')sendChat()">
@@ -388,6 +420,10 @@ body.api-on .api-only{display:inline-flex}
       <button onclick="closeSettings()">关闭</button>
     </div>
     <div class="set-log" id="setLog"></div>
+    <div class="set-history">
+      <div class="set-history-head"><b>采集记录</b><span class="set-tip">最近的手动与定时采集</span></div>
+      <div class="set-history-list" id="setHistory"><div class="set-tip">加载中…</div></div>
+    </div>
   </div>
 </div>
 
@@ -397,7 +433,7 @@ body.api-on .api-only{display:inline-flex}
     <p class="refresh-sub" id="refreshSub">FundNews Agent 全流程重跑中，请稍候…</p>
     <div class="refresh-steps" id="refreshSteps"></div>
     <div class="rs-progress"><i id="refreshBar"></i></div>
-    <div class="refresh-foot">本轮已由 Agent <b>联网实跑</b>：重新检索新闻与机构观点、重新分类聚类与影响分析、重新生成展示产物并递增存档版本。页面为静态快照，此后再次点击为本机重走整理流程；<b>如需再抓最新数据</b>请在对话中让 Agent 再实跑一遍。</div>
+    <div class="refresh-foot">本轮已由 Agent <b>联网实跑</b>：重新检索新闻、重新分类聚类与影响分析、重新生成展示产物并递增存档版本。页面为静态快照，此后再次点击为本机重走整理流程；<b>如需再抓最新数据</b>请在对话中让 Agent 再实跑一遍。</div>
   </div>
 </div>
 
@@ -513,7 +549,7 @@ function riskFor(item){
 }
 function riskLevelText(level){return level==='high'?'高风险':(level==='mid'?'中风险':'低风险')}
 
-/* ---------- 观点：分点 2~3 句（优先 item.view，兜底从影响分析生成） ---------- */
+/* ---------- 观点：分点 1~3 句（优先 item.view，兜底从影响分析生成） ---------- */
 function viewFor(item){
   if(item.view && item.view.length)return item.view;
   var pts=[];
@@ -572,11 +608,23 @@ function renderNav(){
   document.getElementById('navInner').innerHTML=h;
 }
 
+function newsRowRiskHTML(it){
+  var r=it.risk||{};
+  if(r.level!=='high'&&r.level!=='mid'&&r.level!=='low')return '';
+  var reason=String(r.basis||'').replace(/^方向判断[:：]\s*/,'').replace(/\s+/g,' ').trim();
+  if(!reason){
+    reason=String((it.view||[]).join('；')||it.s||'').replace(/^方向判断[:：]\s*/,'').replace(/\s+/g,' ').trim();
+  }
+  if(reason.length>60)reason=reason.slice(0,59)+'…';
+  return '<div class="nr-risk"><span class="rlvl '+esc(r.level)+'">'+riskLevelText(r.level)+'</span>'+
+    (reason?'<span class="nr-reason"><b>理由：</b>'+esc(reason)+'</span>':'')+'</div>';
+}
 function newsRowHTML(it){
   return '<div class="news-row" onclick="openDetail(\''+it.id+'\')">'+
     '<div class="nr-top"><span class="cat">'+esc(it.cat)+'</span><span class="date">'+esc(it.d)+'</span></div>'+
     '<h3>'+esc(it.t)+'</h3>'+
     '<div class="sum">'+esc(it.s)+'</div>'+
+    newsRowRiskHTML(it)+
     '<div class="srcs">来源：'+it.src.map(function(x){return esc(x.n)}).join(' / ')+'　·　点击查看事件总结与分析 →</div>'+
     '<span class="arrow">›</span></div>';
 }
@@ -589,38 +637,124 @@ function archiveHTML(){
     '<button class="db-btn" onclick="exportData()">导出本期数据 ↓</button></div>';
 }
 
+var HOME_BULL=['利好','偏多','偏正面','正面','走强','上涨','涨超','收涨','高开','回升','回暖','反弹','修复','受益','支撑','积极','乐观','看好','加仓','净流入','扩容','增长','提速','突破','放量','领涨','偏暖','改善','顺风','向好','强劲','扩围','加码'];
+var HOME_BEAR=['利空','偏空','偏负面','负面','承压','下跌','跌超','收跌','低开','走弱','下行','走低','转跌','回落','下滑','疲软','遇冷','受损','风险','谨慎','降温','回撤','压力','收窄','缩减','净流出','暂停','放缓','处罚','警示','违约','清盘','退出','悲观','拖累','冲击','收紧','下调','下修','看空','亏损'];
+function homeDirection(it){
+  var txt=((it.view||[])[0]||it.t||'');
+  var b=0,e=0;
+  HOME_BULL.forEach(function(k){if(txt.indexOf(k)>=0)b++});
+  HOME_BEAR.forEach(function(k){if(txt.indexOf(k)>=0)e++});
+  return b>e?'利好':(e>b?'利空':'中性');
+}
+function homeReason(it){
+  var raw=[(it.risk&&it.risk.basis)||'',(it.view||[]).join('；'),it.s||''];
+  var pick='';
+  for(var i=0;i<raw.length;i++){
+    var s=String(raw[i]||'').replace(/^方向判断[:：]\s*/,'').replace(/\s+/g,' ').trim();
+    if(s.length>=20){pick=s;break}
+    if(!pick&&s)pick=s;
+  }
+  if(pick.length>50)pick=pick.slice(0,49)+'…';
+  return pick;
+}
+function homeTagHTML(it){
+  var dir=homeDirection(it);
+  var dcls=dir==='利好'?'bull':(dir==='利空'?'bear':'flat');
+  var risk=it.risk||{};
+  var lv=risk.level;
+  var h='<div class="home-tags"><span class="htag '+dcls+'">'+dir+'</span>';
+  if(lv==='high'||lv==='mid'||lv==='low'){
+    h+='<span class="htag risk-'+lv+'">'+riskLevelText(lv)+'</span>';
+  }
+  h+='</div>';
+  var reason=homeReason(it);
+  if(reason)h+='<div class="home-reason"><b>理由：</b>'+esc(reason)+'</div>';
+  return h;
+}
+// 首页优先级：①重要事件（政策制度、核心品类、头部机构/基金经理动作）②高风险值得关注事件
+var HOME_IMP_GROUPS=[
+  {keys:['证监会','基金业协会','中基协','金融监管总局','交易所','央行','财政部','国务院','发改委'],w:26},
+  {keys:['管理办法','新规','规定','细则','征求意见','正式实施','落地','改革','指引','制度','通知'],w:22},
+  {keys:['费率','业绩比较基准','主题基金','权益','固收','债券基金','ETF','QDII','货币基金','REITs','养老','长期资金','社保'],w:16},
+  {keys:['头部','董事长','总经理','基金经理','高管','变更','离任','任职','自购','增持','降准','降息','加息','LPR','MLF','逆回购'],w:12}
+];
+var HOME_RISK_KW=['违约','大额赎回','赎回','流动性风险','流动性','清盘','净值异常','连续低于','处罚','警示函','责令改正','立案','问询','监管函','舆情','声誉','剧烈波动','暴跌','大涨','闪崩','爆雷','信用风险','暂停申购','限购','退市','降级','爆仓','亏损'];
+var HOME_LOW_KW=['未附摘要','需核对原文','无法对方向作出判断','仅标题','缺少正文','无正文'];
+function homePriority(it){
+  var title=it.t||'', sm=it.s||'', txt=title+' '+sm+' '+((it.view||[]).join(' '));
+  var cat=it.cat||'';
+  var imp=(cat==='宏观政策'?20:(cat==='市场资金'?8:(cat==='公司主体'?6:4)));
+  HOME_IMP_GROUPS.forEach(function(g){
+    var hit=false;
+    for(var i=0;i<g.keys.length;i++){var k=g.keys[i];if(title.indexOf(k)>=0||sm.indexOf(k)>=0){hit=true;break}}
+    if(hit)imp+=g.w;
+  });
+  var risk=it.risk||{};
+  var lv=risk.level||'';
+  var rk=(lv==='high'?70:(lv==='mid'?12:(lv==='low'?4:0)));
+  for(var j=0;j<HOME_RISK_KW.length;j++){if(txt.indexOf(HOME_RISK_KW[j])>=0)rk+=14}
+  (risk.points||[]).forEach(function(p){
+    var pt=(typeof p==='string')?p:((p&&p.text)||'');
+    for(var k=0;k<HOME_RISK_KW.length;k++){if(pt.indexOf(HOME_RISK_KW[k])>=0)rk+=6}
+  });
+  for(var m=0;m<HOME_LOW_KW.length;m++){if(title.indexOf(HOME_LOW_KW[m])>=0||sm.indexOf(HOME_LOW_KW[m])>=0){imp-=40;rk-=40;break}}
+  return {imp:imp,rk:rk};
+}
 function renderHome(){
   var secs=DB.sections;
-  var hero=DB.meta.hero;
-  var heroItem=null;
-  secs.forEach(function(s){s.items.forEach(function(it){if(it.id===hero)heroItem=it})});
-  if(!heroItem)heroItem=secs[0].items[0];
-  var relatedItems=secs[heroItem.si].items.filter(function(x){return x.id!==heroItem.id}).slice(0,2);
-  while(relatedItems.length<2){for(var i=0;i<secs.length&&relatedItems.length<2;i++){secs[i].items.forEach(function(x){if(x.id!==heroItem.id&&relatedItems.indexOf(x)<0&&relatedItems.length<2)relatedItems.push(x)})}}
+  var pool=[];
+  secs.forEach(function(s){s.items.forEach(function(it){
+    var sc=homePriority(it);
+    pool.push({it:it,imp:sc.imp,rk:sc.rk});
+  })});
+  var byImp=pool.slice().sort(function(a,b){return (b.imp-a.imp)||(b.rk-a.rk)});
+  if(!byImp.length)return;
+  var heroItem=byImp[0].it;
 
-  var focus=[];
-  [[0,1],[1,0],[2,0],[3,0],[4,0]].forEach(function(p){
-    var it=secs[p[0]].items[p[1]]||secs[p[0]].items[0];
-    if(it&&it.id!==heroItem.id&&focus.indexOf(it)<0)focus.push(it);
+  // 左侧：其余重要事件（同板块优先）
+  var relatedItems=[];
+  byImp.forEach(function(x){
+    if(relatedItems.length<2&&x.it.id!==heroItem.id&&x.it.si===heroItem.si)relatedItems.push(x.it);
   });
-  secs.forEach(function(s){s.items.forEach(function(it){if(focus.length<5&&it.id!==heroItem.id&&focus.indexOf(it)<0)focus.push(it)})});
+  byImp.forEach(function(x){
+    if(relatedItems.length<2&&x.it.id!==heroItem.id&&relatedItems.indexOf(x.it)<0)relatedItems.push(x.it);
+  });
+
+  // 右侧：高风险关注，五个板块各取风险最高的一条（避开头条与左侧相关卡片）
+  var focus=[];
+  [0,1,2,3,4].forEach(function(si){
+    var secPool=pool.filter(function(x){return x.it.si===si});
+    secPool.sort(function(a,b){return (b.rk-a.rk)||(b.imp-a.imp)});
+    var pick=secPool.filter(function(x){
+      return x.it.id!==heroItem.id&&relatedItems.indexOf(x.it)<0&&focus.indexOf(x.it)<0;
+    })[0];
+    if(!pick){
+      pick=secPool.filter(function(x){return focus.indexOf(x.it)<0})[0];
+    }
+    if(pick)focus.push(pick.it);
+  });
+  if(focus.length<5){
+    byImp.forEach(function(x){
+      if(focus.length<5&&x.it.id!==heroItem.id&&relatedItems.indexOf(x.it)<0&&focus.indexOf(x.it)<0)focus.push(x.it);
+    });
+  }
 
   var h='<div class="home-grid"><div class="head-col">'+
-    '<div class="section-head"><h2>头条</h2><span class="en">/ Headlines</span></div>'+
-    '<div class="hero-tag">'+esc(heroItem.cat)+' · 本周重要事件</div>'+
+    '<div class="section-head"><h2>重要事件</h2><span class="en">/ Key Events</span></div>'+
+    '<div class="hero-tag">'+esc(heroItem.cat)+' · 重要事件</div>'+
     '<div class="hero-title" onclick="openDetail(\''+heroItem.id+'\')">'+esc(heroItem.t)+'</div>'+
     '<div class="hero-meta">'+esc(heroItem.d)+'　·　'+heroItem.src.map(function(x){return esc(x.n)}).join(' / ')+'</div>'+
-    '<div class="hero-summary">'+esc(heroItem.s)+'</div>'+
+    '<div class="hero-summary">'+esc(heroItem.s)+'</div>'+homeTagHTML(heroItem)+
     '<div class="hero-visual"><div class="hv-left"><div class="hv-kicker">FUNDNEWS WEEKLY</div><div class="hv-title">本周新闻全景</div><div class="hv-sub">'+esc(DB.meta.window)+'　·　5 大标签　·　'+DB.meta.newsCount+' 条专文</div></div><div class="hv-rings"></div><div class="hv-badge">FUNDNEWS</div></div>'+
     '<div class="related-grid">'+relatedItems.map(function(x){
       return '<div class="related-card"><div class="src">'+esc(x.src[0].n)+'</div><div class="t" onclick="openDetail(\''+x.id+'\')">'+esc(x.t)+'</div></div>';
     }).join('')+'</div></div>'+
-    '<div class="focus-col"><div class="section-head"><h2>焦点</h2><span class="en">/ Focus</span><span class="right" onclick="go(\'home\')">全部板块 →</span></div>'+
+    '<div class="focus-col"><div class="section-head"><h2>高风险关注</h2><span class="en">/ Risk Watch</span><span class="right" onclick="go(\'home\')">全部板块 →</span></div>'+
     '<div class="focus-list">'+focus.map(function(x){
       return '<div class="focus-item"><div class="fi-tag">'+esc(x.cat)+'</div>'+
         '<div class="fi-title" onclick="openDetail(\''+x.id+'\')">'+esc(x.t)+'</div>'+
         '<div class="fi-meta"><span>'+esc(x.d)+'</span><span class="dot"></span><span>'+esc(x.src[0].n)+'</span>'+(x.src.length>1?'<span class="plus">+'+ (x.src.length-1)+'</span>':'')+'</div>'+
-        '<div class="fi-snippet">'+esc(x.s)+'</div></div>';
+        '<div class="fi-snippet">'+esc(x.s)+'</div>'+homeTagHTML(x)+'</div>';
     }).join('')+'</div></div></div>'+archiveHTML();
   document.getElementById('main').innerHTML=h;
 }
@@ -726,11 +860,9 @@ function openDetail(id){
   var item=null;
   DB.sections.forEach(function(s){s.items.forEach(function(it){if(it.id===id)item=it})});
   if(!item)return;
-  var r=relatedFor(item);
   var srcLinks=item.src.map(function(x){return '<a class="inst-link" href="'+esc(x.u)+'" target="_blank" rel="noopener">'+esc(x.n)+' ↗</a>'}).join('　');
   // 风险：有则展示风险预警块，无则不展示
   var risk=riskFor(item);
-  var instLinksHtml=renderInstLinks(r.insts,r.impacts);
   var h='<button class="back-btn" onclick="closeDetail()"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg> 返回列表</button>'+
     '<div class="d-cat">'+esc(item.cat)+'</div>'+
     // ① 标题
@@ -741,7 +873,7 @@ function openDetail(id){
     '<div class="d-summary">'+esc(item.s)+'</div>'+
     '<div class="d-srcnote">原文来源：'+srcLinks+'</div>'+
     '<a class="d-open" href="'+esc(item.u)+'" target="_blank" rel="noopener">查看原文 <svg viewBox="0 0 24 24"><path d="M7 17L17 7M8 7h9v9"/></svg></a>'+
-    // ③ 观点（分点 2~3 句）
+    // ③ 观点（分点 1~3 句）
     '<div class="d-block"><div class="d-block-h"><span class="bar"></span><h3>观点</h3><span class="en">/ View</span></div>'+renderView(item)+'</div>';
   // ④ 风险（等级徽章 + 风险点 + 文字说明，有风险才写）
   if(risk&&risk.points&&risk.points.length){
@@ -753,10 +885,6 @@ function openDetail(id){
         return '<div class="rp-item"><span class="rp-dot"></span><span>'+esc(p.text)+'</span></div>';
       }).join('')+'</div>'+basisHtml+
       '</div></div>';
-  }
-  // ⑤ 机构观点（仅机构名 + 链接，无则省略）
-  if(instLinksHtml){
-    h+='<div class="inst-links"><div class="d-block-h"><span class="bar"></span><h3>机构观点</h3><span class="en">/ Institutional Views</span></div>'+instLinksHtml+'</div>';
   }
   h+='<div class="d-footer">事实与判断分离，标注【推演】者为逻辑推演而非事实。以上内容基于公开数据和量化分析，仅供参考，不构成投资建议。市场有风险，投资需谨慎。过往表现不预示未来收益。</div>';
   document.getElementById('detailInner').innerHTML=h;
@@ -899,13 +1027,36 @@ function setWindowState(){
   if(en){tip.textContent='启用定时采集：按此天数采集与展示（最近 N 天，含今天）';}
   else{tip.textContent='未启用定时采集时默认按近一周（7 天）采集与展示';inp.value=7;}
 }
-function openSettings(){document.getElementById('setModal').classList.add('open');loadSettings();}
+function openSettings(){document.getElementById('setModal').classList.add('open');loadSettings();loadRunHistory();}
 function closeSettings(){document.getElementById('setModal').classList.remove('open');}
 function setModeChange(){
   var m=document.getElementById('setMode').value;
   document.getElementById('setTimeWrap').style.display=(m==='interval')?'none':'inline';
   document.getElementById('setWeekWrap').style.display=(m==='weekly')?'inline':'none';
   document.getElementById('setIntervalWrap').style.display=(m==='interval')?'inline':'none';
+}
+function loadRunHistory(){
+  var box=document.getElementById('setHistory');
+  if(!box)return;
+  api('/api/runs?limit=30').then(function(r){
+    var runs=r.runs||[];
+    if(!runs.length){box.innerHTML='<div class="set-tip">暂无采集记录。点击「立即采集并刷新」或启用定时采集后会在这里留下记录。</div>';return}
+    box.innerHTML=runs.map(function(x){
+      var st=x.status==='done'?'完成':'失败';
+      var src=x.source==='scheduled'?'定时':'手动';
+      var log=(x.log||[]).join('\n')||(x.error||'（无日志）');
+      return '<details class="run-item"><summary>'+
+        '<span class="run-time">'+esc(x.finished||x.started||'—')+'</span>'+
+        '<span class="run-badge '+esc(x.status||'failed')+'">'+st+'</span>'+
+        '<span class="run-badge '+esc(x.source==='scheduled'?'scheduled':'manual')+'">'+src+'</span>'+
+        '<span class="set-tip">'+esc(x.date||'')+'</span>'+
+        '</summary>'+
+        '<div class="run-summary">'+esc(x.summary||'（无摘要）')+'</div>'+
+        '<pre class="run-log">'+esc(log)+'</pre></details>';
+    }).join('');
+  }).catch(function(e){
+    box.innerHTML='<div class="set-tip">读取采集记录失败：'+esc(e.message)+'</div>';
+  });
 }
 function loadSettings(){
   api('/api/settings').then(function(r){
@@ -945,6 +1096,7 @@ function runNow(){
         var lines=['任务 '+j.status+'（'+j.id+'）'];
         ((j.result||{}).log||[]).slice(-12).forEach(function(x){lines.push(x);});
         log.textContent=lines.join('\n');
+        loadRunHistory();
       }).catch(function(e){clearInterval(poll);log.textContent='查询任务失败：'+e.message;});
     },1500);
   }).catch(function(e){alert('启动失败：'+e.message);});

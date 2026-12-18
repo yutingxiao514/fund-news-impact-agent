@@ -12,7 +12,7 @@ JOB_ID = "fundnews_collect"
 
 
 def _job():
-    res = pipeline.run_pipeline(datetime.date.today().isoformat())
+    res = pipeline.run_pipeline(datetime.date.today().isoformat(), source="scheduled")
     print("[scheduler] 定时采集完成 ok=%s date=%s" % (res["ok"], res["date"]), flush=True)
 
 

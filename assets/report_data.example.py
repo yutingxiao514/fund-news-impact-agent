@@ -12,7 +12,7 @@ build_fundnews.py 默认读取该视图。
 已拆分到 assets/analysis_data.py，改这些内容请改 analysis_data.py。
 
 每条新闻条目字段：t(标题) / u(原文链接) / s(摘要) / src(来源列表) / d(日期)
-                 / view(观点，必填 2~3 句，不允许留空) / risk(风险，可选，有风险才写)。
+                 / view(观点，必填 1~3 句，不允许留空) / risk(风险，可选，有风险才写；有风险等级时 basis 必填)。
 """
 
 NEWS_SECTIONS = [

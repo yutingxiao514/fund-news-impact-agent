@@ -6,7 +6,7 @@
 （DATE / WINDOW）或当天日期。
 依赖：同目录下的 report_data.py、fundnews_template.html。
 """
-import json, os, datetime, shutil, re
+import json, os, datetime, re
 
 BASE = os.environ.get("FUNDNEWS_BASE") or os.path.dirname(os.path.abspath(__file__))
 DBDIR = os.path.join(BASE, "fundnews-db")
@@ -47,10 +47,6 @@ state.setdefault("history", []).append({"seq": seq, "dbId": DB_ID, "at": REFRESH
                                         "note": "按 5 标签重新分类并更新展示产物"})
 json.dump(state, open(STATE_PATH, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
 ARCHIVE_COUNT = len(state.get("history", []))  # 累计存档版本数（与页面刷新语义一致）
-# 上一期存档另存快照，避免被覆盖
-prev_path = os.path.join(DBDIR, DATE + ".json")
-if os.path.exists(prev_path) and seq > 2:
-    shutil.copyfile(prev_path, os.path.join(DBDIR, DATE + "-v%03d.json" % (seq - 1)))
 
 # ---- 给每条新闻补唯一 id / 板块名 / 板块序号（并按日期倒序：最新在前）----
 def _date_key(d):
@@ -226,12 +222,33 @@ entry = {
 }
 index = [x for x in index if x.get("date") != DATE] + [entry]
 index.sort(key=lambda x: x.get("date", ""))
+# 只保留最近 7 天（含当天）的存档：索引与磁盘文件一起清理
+KEEP_DAYS = 7
+try:
+    cutoff = (datetime.date.fromisoformat(DATE) - datetime.timedelta(days=KEEP_DAYS - 1)).isoformat()
+except (TypeError, ValueError):
+    cutoff = (datetime.date.today() - datetime.timedelta(days=KEEP_DAYS - 1)).isoformat()
+index = [x for x in index if x.get("date", "") >= cutoff]
 with open(idx_path, "w", encoding="utf-8") as f:
     json.dump({"name": "FundNews 新闻数据库索引", "updated": max(x.get("date", "") for x in index),
                "issues": index}, f, ensure_ascii=False, indent=2)
 with open(issue_path, "w", encoding="utf-8") as f:
     json.dump(data, f, ensure_ascii=False, indent=2)
 print("Archive index written:", idx_path, "issues =", len(index), "| archiveCount =", ARCHIVE_COUNT)
+# 删除超过 7 天的每日存档及旧版版本快照（YYYY-MM-DD-vNNN.json），不保留多余副本
+removed = 0
+for name in os.listdir(DBDIR):
+    if not name.endswith(".json") or name == "index.json":
+        continue
+    if re.match(r"^\d{4}-\d{2}-\d{2}\.json$", name) and name[:-5] >= cutoff:
+        continue
+    try:
+        os.remove(os.path.join(DBDIR, name))
+        removed += 1
+    except OSError:
+        pass
+if removed:
+    print("Archive cleanup: removed %d files older than %s (keep %d days)" % (removed, cutoff, KEEP_DAYS))
 
 # ---- 3. 注入模板生成 HTML ----
 with open(TPL, encoding="utf-8") as f:

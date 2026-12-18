@@ -80,18 +80,22 @@ def _resolve_and_filter(cands, date, start, end, stats):
 
 
 def collect_program(cfg, settings, date):
-    """程序抓取通道：只抓 crawl.kind in (list, rss, json_state) 且启用的源。"""
+    """程序抓取通道：只抓 crawl.kind in (list, rss, json_state) 且启用的源（多源并发抓取）。"""
     kws, bl = cfg["keywords"], cfg["blacklist"]
     start, end, _days = _window(settings, date)
     raw_cands, stats = [], {"sources_ok": 0, "sources_fail": [], "candidates": 0}
-    for src in cfg["sources"]:
-        if not S.source_enabled(src, settings):
-            continue
-        if (src.get("crawl") or {}).get("kind") not in ("list", "rss", "json_state", "json_api",
-                                                         "cls_headlines", "cls_telegraph"):
-            continue
+    srcs = [src for src in cfg["sources"]
+            if S.source_enabled(src, settings)
+            and (src.get("crawl") or {}).get("kind") in ("list", "rss", "json_state", "json_api",
+                                                         "cls_headlines", "cls_telegraph")]
+    futs = []
+    if srcs:
+        with ThreadPoolExecutor(max_workers=min(8, len(srcs))) as ex:
+            futs = [ex.submit(fetch.fetch_source, src) for src in srcs]
+    # 按 sources.yaml 原始顺序汇总结果，保证入库顺序稳定
+    for src, fut in zip(srcs, futs):
         try:
-            cands = fetch.fetch_source(src)
+            cands = fut.result()
             stats["sources_ok"] += 1
         except Exception as e:
             stats["sources_fail"].append({"id": src["id"], "error": str(e)[:120]})
@@ -109,7 +113,7 @@ def collect_program(cfg, settings, date):
 
 
 def collect_search(cfg, settings, date):
-    """搜索 API 通道（Agent 检索的服务化替身）：按 5 标签 query 模板检索。"""
+    """搜索 API 通道（Agent 检索的服务化替身）：按 5 标签 query 模板并发检索。"""
     st = {"configured": search.available(), "queries": 0, "candidates": 0}
     if not search.available() or not settings.get("channels", {}).get("search", True):
         return [], st
@@ -119,28 +123,33 @@ def collect_search(cfg, settings, date):
     dstr = "%s年%d月%d日" % (y, int(m), int(d))
     start, end, days = _window(settings, date)
     raw_cands = []
-    for cat, queries in (cfg.get("search_queries") or {}).items():
-        for q in queries:
-            qq = q.replace("{date}", dstr)
-            st["queries"] += 1
-            res = search.search(qq, num=5, days=days) or []
-            for r in res:
-                u = r.get("url") or ""
-                if not u or _black(u, bl):
-                    continue
-                txt = (r.get("title") or "") + " " + (r.get("snippet") or "")
-                if not _hit_any(txt, kws):
-                    continue
-                src = None
-                for dom, s in dom2src.items():
-                    if dom in u:
-                        src = s
-                        break
-                raw_cands.append({"url": u, "title": r.get("title") or "", "summary": r.get("snippet") or "",
-                                  "source": {"name": src["name"] if src else "搜索结果",
-                                             "type": src.get("type", "媒体") if src else "媒体",
-                                             "stance": "媒体"},
-                                  "published": r.get("published_date") or "", "query": qq, "dim": cat})
+    tasks = [(cat, q) for cat, queries in (cfg.get("search_queries") or {}).items() for q in queries]
+    futs = []
+    if tasks:
+        with ThreadPoolExecutor(max_workers=min(6, len(tasks))) as ex:
+            futs = [ex.submit(search.search, q.replace("{date}", dstr), num=5, days=days)
+                    for _cat, q in tasks]
+    for (cat, q), fut in zip(tasks, futs):
+        qq = q.replace("{date}", dstr)
+        st["queries"] += 1
+        res = fut.result() or []
+        for r in res:
+            u = r.get("url") or ""
+            if not u or _black(u, bl):
+                continue
+            txt = (r.get("title") or "") + " " + (r.get("snippet") or "")
+            if not _hit_any(txt, kws):
+                continue
+            src = None
+            for dom, s in dom2src.items():
+                if dom in u:
+                    src = s
+                    break
+            raw_cands.append({"url": u, "title": r.get("title") or "", "summary": r.get("snippet") or "",
+                              "source": {"name": src["name"] if src else "搜索结果",
+                                         "type": src.get("type", "媒体") if src else "媒体",
+                                         "stance": "媒体"},
+                              "published": r.get("published_date") or "", "query": qq, "dim": cat})
     items = _resolve_and_filter(raw_cands, date, start, end, st)
     return items, st
 
