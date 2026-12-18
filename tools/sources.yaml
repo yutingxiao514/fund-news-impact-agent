@@ -225,8 +225,10 @@ sources:
     stance: 媒体
     enabled: true
     crawl:
-      kind: agent
-      url: https://www.cnfin.com/
+      kind: list                 # 财经要闻列表页锚点抓取（文章 URL 自带 YYYYMMDD 日期）
+      url: https://www.cnfin.com/news/index.html
+      limit: 50
+      exclude: "专题|摄影展|专业终端|丝路资讯|ICP备|交易中心|大会"
 
 # 搜索通道（Agent 检索）每个标签的 query 模板；{date} 由程序替换为 YYYY年MM月DD日
 search_queries:
