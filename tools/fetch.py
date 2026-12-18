@@ -228,6 +228,66 @@ def _to_pub_date(v):
     return d or ""
 
 
+def parse_cls_headlines(html, limit=40):
+    """解析财联社首页内嵌 __NEXT_DATA__ 里的头条（top_article + depth_list）。"""
+    import json as _json
+    m = re.search(r'<script\b[^>]*\bid=[\'"]__NEXT_DATA__[\'"][^>]*>(.*?)</script>', html, re.S)
+    if not m:
+        raise RuntimeError("财联社头条页面缺少公开新闻数据")
+    try:
+        props = _json.loads(m.group(1)).get("props", {}).get("pageProps", {})
+    except ValueError as e:
+        raise RuntimeError("财联社头条页面数据结构已变化") from e
+    assemble = props.get("assembleData") or {}
+    items = (assemble.get("top_article") or []) + (assemble.get("depth_list") or [])
+    if not isinstance(items, list) or not items:
+        raise RuntimeError("财联社头条未返回新闻列表，页面结构可能已变化")
+    out, seen = [], set()
+    for x in items:
+        if not isinstance(x, dict) or x.get("is_ad"):
+            continue
+        aid = x.get("id")
+        title = _plain(x.get("title"))
+        if not aid or not title or aid in seen:
+            continue
+        seen.add(aid)
+        out.append({"title": title, "url": "https://www.cls.cn/detail/%s" % aid,
+                    "summary": _plain(x.get("brief")),
+                    "published": _to_pub_date(x.get("ctime"))})
+        if len(out) >= limit:
+            break
+    return out
+
+
+def parse_cls_telegraph(payload, limit=20):
+    """解析财联社电报公开缓存接口（/api/cache?name=telegraph）的 roll_data。"""
+    if not isinstance(payload, dict) or payload.get("errno") != 0:
+        raise RuntimeError("财联社电报接口返回失败")
+    items = (payload.get("data") or {}).get("roll_data")
+    if not isinstance(items, list) or not items:
+        raise RuntimeError("财联社电报未返回新闻列表，接口结构可能已变化")
+    out = []
+    for x in items:
+        if not isinstance(x, dict) or x.get("is_ad"):
+            continue
+        title = _plain(x.get("title"))
+        body = _plain(x.get("brief") or x.get("content"))
+        bracket = re.match(r"【([^】]+)】", body)
+        title = title or (bracket.group(1) if bracket else body[:80])
+        if bracket and bracket.group(1) == title:
+            body = body[bracket.end():]
+        body = re.sub(r"^财联社\d+月\d+日电[，,]?", "", body).strip()
+        aid = x.get("id")
+        if not aid or not title:
+            continue
+        out.append({"title": title, "url": "https://www.cls.cn/detail/%s" % aid,
+                    "summary": "" if body == title else body,
+                    "published": _to_pub_date(x.get("ctime"))})
+        if len(out) >= limit:
+            break
+    return out
+
+
 def parse_json_api(payload, crawl, src=None, limit=50):
     """解析公开 JSON 接口返回的新闻列表（如同花顺 /tapp/news/push/stock/）。
 
@@ -266,7 +326,8 @@ def parse_json_api(payload, crawl, src=None, limit=50):
 def fetch_source(src, limit=40):
     """按 sources.yaml 的 crawl 配置抓一个源；返回候选列表。失败抛异常由上层记录。
     kind=list：<a> 锚点列表；kind=rss：订阅源；kind=json_state：页面内嵌 JSON（var <json_var> = [...]）；
-    kind=json_api：公开 JSON 接口（如同花顺实时新闻，字段映射由 crawl.fields / items_path 指定）。"""
+    kind=json_api：公开 JSON 接口（如同花顺实时新闻，字段映射由 crawl.fields / items_path 指定）；
+    kind=cls_headlines：财联社首页内嵌 __NEXT_DATA__ 头条；kind=cls_telegraph：财联社电报公开缓存接口。"""
     crawl = src.get("crawl") or {}
     kind = crawl.get("kind")
     url = crawl.get("url")
@@ -274,12 +335,17 @@ def fetch_source(src, limit=40):
         limit = int(crawl.get("limit") or limit)
     except (TypeError, ValueError):
         pass
-    if not url or kind not in ("list", "rss", "json_state", "json_api"):
+    if not url or kind not in ("list", "rss", "json_state", "json_api", "cls_headlines", "cls_telegraph"):
         return []
     if kind == "json_api":
         payload = fetch_json(url, params=crawl.get("params"), headers=crawl.get("headers"))
         return parse_json_api(payload, crawl, src=src, limit=limit)
+    if kind == "cls_telegraph":
+        payload = fetch_json(url, params=crawl.get("params"), headers=crawl.get("headers"))
+        return parse_cls_telegraph(payload, limit=limit)
     text = fetch_page(url)
+    if kind == "cls_headlines":
+        return parse_cls_headlines(text, limit=limit)
     if kind == "rss":
         return parse_rss(text, limit=limit)
     if kind == "json_state":

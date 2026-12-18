@@ -46,6 +46,7 @@ keywords:
   - 韩股
   - 日本
   - 韩国
+  - 美国
   - 人工智能
   - 具身智能
   - 退休
@@ -62,7 +63,15 @@ keywords:
   - 科技股
   - 原油
   - MLF
-  - LPR 
+  - 中央经济工作会议
+  - 全球市场
+  - 华尔街
+  - 财联社
+  - 东方财富网
+  - 新华财经
+  - CPI
+  - PPI
+  - GDP
 
 sources:
   - id: amac
@@ -145,16 +154,34 @@ sources:
       base: https://www.chnfund.com
       limit: 50
 
-  - id: cls
-    name: 财联社
+  - id: cls_headlines
+    name: 财联社头条
     domain: cls.cn
     tier: 2
     type: 媒体
     stance: 媒体
     enabled: true
     crawl:
-      kind: agent
+      kind: cls_headlines         # 首页内嵌 __NEXT_DATA__：assembleData.top_article + depth_list
       url: https://www.cls.cn/
+      limit: 40
+
+  - id: cls_telegraph
+    name: 财联社电报
+    domain: cls.cn
+    tier: 2
+    type: 媒体
+    stance: 媒体
+    enabled: true
+    crawl:
+      kind: cls_telegraph         # 电报公开缓存接口 /api/cache?name=telegraph
+      url: https://www.cls.cn/api/cache
+      params:
+        name: telegraph
+        rn: 20
+      headers:
+        Referer: https://www.cls.cn/telegraph
+      limit: 20
 
   - id: eastmoney
     name: 东方财富网
@@ -238,11 +265,12 @@ search_queries:
     - "基金业协会 私募 自律规则 行业统计 {date}"
     - "公开市场操作 流动性 存款利率 汇率政策 {date}"
     - "国债 地方债 专项债 赤字 {date}"
+    - "PPI CPI GDP PMI {date}"
   市场资金:
     - "A股 沪指 收盘 成交额 板块 {date}"
     - "10年期国债收益率 债市 资金面 DR001 {date}"
-    - "ETF 资金净流入 南向资金 震荡 反弹 {date}"
-    - "公募基金 新发 清盘 统计 {date} 中国基金报"
+    - "ETF 资金净流入 南向资金 震荡 反弹 涨停 {date}"
+    - "公募基金 新发 清盘 统计 {date} "
     - "摊余成本法债基 REITs 扩容 {date}"
     - "私募 管理规模 注销 {date}"
     - "公募基金 新发 清盘 统计 {date} 东方财富网"
@@ -264,5 +292,5 @@ search_queries:
     - "美股 纳斯达克 收盘 {date}"
     - "黄金 美元指数 全球市场 {date}"
     - "日股 韩股 日韩市场 日韩股市 {date}"
-    - "欧洲央行 日央行 海外经济数据 CPI 非农 地缘经济 {date}"
+    - "韩国央行 日本央行 海外经济数据 CPI 非农 地缘经济 {date}"
     
