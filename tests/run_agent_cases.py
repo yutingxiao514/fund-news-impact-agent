@@ -126,6 +126,24 @@ def main():
             res = T.reassess(ev["event_id"], "high", "回归测试：临时修订依据")
             check("reassess new_level == high", res.get("new_level") == "high", res)
             check("reassess revision >= 2", int(res.get("revision", 0)) >= 2, res)
+        elif c["call"] == "check_math":
+            res = T.check_math(c.get("mode", "calc"), c.get("payload"))
+            exp = c.get("expect", {})
+            print("  result:", str(res)[:200])
+            if "valid" in exp:
+                check("valid == %s" % exp["valid"], bool(res.get("valid")) == exp["valid"], res)
+            if exp.get("pct_change_lt0"):
+                ch = (res.get("changes") or [{}])[0]
+                check("pct_change < 0", (ch.get("pct_change") or 0) < 0, ch)
+            if exp.get("reconciled"):
+                rc = (res.get("reconciliations") or [{}])[0]
+                check("reconciled == True", bool(rc.get("reconciled")), rc)
+            if "can_quantify_event" in exp:
+                check("can_quantify_event == %s" % exp["can_quantify_event"],
+                      bool(res.get("can_quantify_event")) == exp["can_quantify_event"], res)
+            if "can_assess_priced_in" in exp:
+                check("can_assess_priced_in == %s" % exp["can_assess_priced_in"],
+                      bool(res.get("can_assess_priced_in")) == exp["can_assess_priced_in"], res)
 
     shutil.rmtree(tmp, ignore_errors=True)
     print("\n==== 回归结果：PASS %d / FAIL %d ====" % (passed, failed))

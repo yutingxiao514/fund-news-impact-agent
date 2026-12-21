@@ -1,6 +1,6 @@
 {
   "name": "FundNews 新闻数据库索引",
-  "updated": "2026-12-18",
+  "updated": "2026-12-21",
   "issues": [
     {
       "date": "2026-12-16",
@@ -42,13 +42,32 @@
     },
     {
       "date": "2026-12-18",
-      "dbId": "DB-20261218-064",
+      "dbId": "DB-20261218-070",
       "file": "2026-12-18.json",
       "window": "2026-12-12 至 2026-12-18",
       "windowDays": 7,
       "windowStart": "2026-12-12",
       "windowEnd": "2026-12-18",
-      "newsCount": 299,
+      "newsCount": 332,
+      "impactEvents": 6,
+      "historyPatterns": 5,
+      "sections": [
+        "一、宏观政策",
+        "二、市场资金",
+        "三、行业产业",
+        "四、公司主体",
+        "五、海外跨境"
+      ]
+    },
+    {
+      "date": "2026-12-21",
+      "dbId": "DB-20261221-073",
+      "file": "2026-12-21.json",
+      "window": "2026-12-15 至 2026-12-21",
+      "windowDays": 7,
+      "windowStart": "2026-12-15",
+      "windowEnd": "2026-12-21",
+      "newsCount": 424,
       "impactEvents": 6,
       "historyPatterns": 5,
       "sections": [

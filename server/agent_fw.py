@@ -5,6 +5,7 @@
 工具实现统一在 server/agent_tools.py（同一套逻辑，两套实现共用）。
 对外接口保持与 legacy 一致：run_chat(message, event_id=None, history=None) -> {reply, mutated, actions}
 """
+import datetime
 import os
 import sys
 from pathlib import Path
@@ -87,7 +88,13 @@ def get_event(ctx: RunContext[_Deps], event_id: str) -> dict:
     return _run_tool(ctx, "get_event", {"event_id": event_id}, T.get_event, event_id=event_id)
 
 
-TOOL_FUNCS = [list_gaps, search_news, read_page, verify_news, add_raw, reassess, get_event]
+def check_math(ctx: RunContext[_Deps], mode: str = "calc", payload: Optional[dict] = None) -> dict:
+    """确定性计算与校验（只读，不入库）。mode=calc 计算涨跌幅/基点/占比/加总对账/汇率折算/情景收益；mode=claims 校验证据时点、事件法律状态、传导链与市场计价证据是否齐备。"""
+    return _run_tool(ctx, "check_math", {"mode": mode, "payload": payload},
+                     T.check_math, mode=mode, payload=payload)
+
+
+TOOL_FUNCS = [list_gaps, search_news, read_page, verify_news, add_raw, reassess, get_event, check_math]
 
 
 def _build_agent(system_prompt):
@@ -100,7 +107,7 @@ def _build_agent(system_prompt):
 
 def _history_to_messages(history):
     msgs = []
-    for m in (history or [])[-8:]:
+    for m in (history or [])[-10:]:
         role = m.get("role")
         content = m.get("content", "")
         if role == "user":
@@ -116,7 +123,8 @@ def run_chat(message, event_id=None, history=None):
         return {"reply": "未配置 DEEPSEEK_API_KEY，无法启用对话分析。请把 .env 里 DEEPSEEK_API_KEY 填好后重启服务；"
                          "当前仍可查看报告与使用页面上的采集设置。", "mutated": False, "actions": []}
     date = _latest_date()
-    agent = _build_agent(SYSTEM + "\n当前最新数据日期：%s。" % date)
+    agent = _build_agent(SYSTEM + "\n当前最新数据日期：%s；今天日期：%s（北京时间）。"
+                         % (date, datetime.date.today().isoformat()))
     msgs = _history_to_messages(history)
     ctx = ""
     if event_id:

@@ -288,6 +288,8 @@ body.api-on .api-only{display:inline-flex}
 .chat-msg.bot{background:#fff;border:1px solid var(--line);align-self:flex-start}
 .chat-msg.user{background:var(--brand);color:#fff;align-self:flex-end}
 .chat-msg.sys{align-self:center;font-size:11px;color:#999;background:transparent}
+.chat-msg.bot strong{font-weight:700}
+.chat-msg.bot code{background:#f1f3f5;border-radius:4px;padding:0 4px;font-size:12px}
 .chat-foot{display:flex;gap:8px;padding:11px;border-top:1px solid var(--line)}
 .chat-foot input{flex:1;border:1px solid var(--line);border-radius:8px;padding:9px 11px;font-size:13px;outline:none}
 .chat-foot input:focus{border-color:var(--brand)}
@@ -992,9 +994,20 @@ function toggleChat(open){
   if(open){el.classList.add('open');var c=document.getElementById('chatCtx');if(c)c.textContent=CUR_EVT?('当前事件 '+CUR_EVT):'';}
   else el.classList.remove('open');
 }
+function mdChat(text){
+  var h=esc(text);
+  h=h.replace(/`([^`\n]+)`/g,'<code>$1</code>');
+  h=h.replace(/\*\*([^*\n]+)\*\*/g,'<strong>$1</strong>');
+  h=h.replace(/^#{1,6}\s*(.+)$/gm,'<strong>$1</strong>');
+  h=h.replace(/^\s*[-*•]\s+/gm,'• ');
+  h=h.replace(/\n/g,'<br>');
+  return h;
+}
 function chatPush(cls,text){
   var b=document.getElementById('chatBody');if(!b)return null;
-  var d=document.createElement('div');d.className='chat-msg '+cls;d.textContent=text;b.appendChild(d);b.scrollTop=b.scrollHeight;return d;
+  var d=document.createElement('div');d.className='chat-msg '+cls;
+  if(cls==='bot'){d.innerHTML=mdChat(text);}else{d.textContent=text;}
+  b.appendChild(d);b.scrollTop=b.scrollHeight;return d;
 }
 function sendChat(){
   if(!API_OK)return;

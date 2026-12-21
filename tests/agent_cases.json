@@ -61,6 +61,28 @@
     {
       "id": "reassess_revision",
       "call": "reassess"
+    },
+    {
+      "id": "check_math_calc",
+      "call": "check_math",
+      "mode": "calc",
+      "payload": {
+        "changes": [{"id": "etf12", "start": 77.17, "end": 44.71, "unit": "亿元"}],
+        "reconciliations": [{"id": "etf_split", "total": 44.71, "parts": [112.44, -67.73], "tolerance": 0.01}]
+      },
+      "expect": {"valid": true, "pct_change_lt0": true, "reconciled": true}
+    },
+    {
+      "id": "check_math_claims",
+      "call": "check_math",
+      "mode": "claims",
+      "payload": {
+        "event": {"status": "rumor", "as_of": "2026-12-18T07:00:00Z", "jurisdiction": "CN"},
+        "claims": [{"id": "c1", "claim_type": "rumor_detail", "critical": true, "supported": true}],
+        "transmission": {"nodes": [{"id": "a"}, {"id": "b"}], "edges": [{"from": "a", "to": "b"}]},
+        "market_evidence": []
+      },
+      "expect": {"can_quantify_event": false, "can_assess_priced_in": false}
     }
   ]
 }

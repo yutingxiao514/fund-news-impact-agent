@@ -5,7 +5,7 @@
   - server/agent.py      legacy：手写 function-calling 循环（AGENT_IMPL=legacy）
   - server/agent_fw.py   framework：Pydantic AI 工具注册（AGENT_IMPL=framework，默认）
 
-工具：list_gaps / search_news / read_page / verify_news / add_raw / reassess / get_event
+工具：list_gaps / search_news / read_page / verify_news / add_raw / reassess / get_event / check_math
 约束不变：标题+链接必填、verify 核实、add_raw 写库并分析、reassess 追加 revision+1。
 """
 import datetime
@@ -235,6 +235,27 @@ def reassess(event_id: str, level: str, basis: str) -> dict:
             "revision": new["revision"], "basis": basis, "assessment_id": new["assessment_id"]}
 
 
+def check_math(mode: str = "calc", payload: Optional[dict] = None) -> dict:
+    """确定性计算与校验（只读，不入库）。
+    mode=calc：计算涨跌幅、基点、分项占比、分项加总对账、汇率折算、情景收益（需 payload 含 changes/shares/reconciliations/fx_conversions/scenarios 等数组）。
+    mode=claims：校验证据时点是否晚于 as_of、事件法律状态（rumor/proposed/announced/adopted/effective/superseded/repealed）能否当事实或量化、传导链有无环路或孤立节点、判断“市场已计价”的证据是否齐备。"""
+    try:
+        import event_claim_engine as E
+    except Exception as e:
+        return {"error": "计算引擎不可用：%s" % e}
+    if not isinstance(payload, dict):
+        return {"error": "payload 必须是 JSON 对象"}
+    m = (mode or "calc").strip().lower()
+    try:
+        if m == "claims":
+            return E.evaluate_event_claims(payload)
+        return E.evaluate_calculations(payload)
+    except E.InputError as e:
+        return {"error": "输入不合法：%s" % e}
+    except Exception as e:
+        return {"error": "计算失败：%s" % e}
+
+
 def get_event(event_id: str) -> dict:
     """查看某个事件的标题、观点、当前评级与依据。"""
     ev = _find_event(event_id)
@@ -252,6 +273,7 @@ def get_event(event_id: str) -> dict:
 TOOL_FUNCS = {
     "list_gaps": list_gaps, "search_news": search_news, "read_page": read_page,
     "verify_news": verify_news, "add_raw": add_raw, "reassess": reassess, "get_event": get_event,
+    "check_math": check_math,
 }
 
 
