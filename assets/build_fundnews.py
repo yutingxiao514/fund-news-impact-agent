@@ -180,6 +180,7 @@ data = {
         "newHistoryCount": D.REFRESH_STATS.get("histories", 0),
     },
     "sections": sections,
+    "weekly": getattr(D, "WEEKLY_MARKET", {}) or {},
     "impacts": D.IMPACT_SECTIONS,
     "histories": D.HISTORY_SECTIONS,
     "institutions": D.INST_SECTIONS,

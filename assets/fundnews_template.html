@@ -95,14 +95,23 @@ main{max-width:1200px;margin:auto;padding:28px 24px 70px;min-height:70vh}
 .hero-title:hover{color:var(--brand)}
 .hero-meta{color:var(--muted);font-size:13px;margin:14px 0 14px}
 .hero-summary{font-size:16px;line-height:1.85;color:var(--ink2)}
-.hero-visual{margin:20px 0 18px;height:150px;border-radius:10px;background:linear-gradient(120deg,#f5f9ff 0%,#e6f0fb 45%,#fafcff 100%);position:relative;overflow:hidden;border:1px solid #e3edf8}
-.hero-visual .hv-left{position:absolute;left:24px;top:50%;transform:translateY(-50%)}
-.hero-visual .hv-kicker{font-size:12px;color:var(--brand);font-weight:700;letter-spacing:2px}
-.hero-visual .hv-title{font-size:26px;font-weight:800;color:#333;margin-top:4px}
-.hero-visual .hv-sub{font-size:13px;color:#888;margin-top:6px}
-.hero-visual .hv-rings{position:absolute;right:-30px;top:-50px;width:220px;height:220px;border:26px solid rgba(11,92,171,.10);border-radius:50%}
-.hero-visual .hv-rings::after{content:"";position:absolute;left:48px;top:48px;width:100px;height:100px;border:18px solid rgba(11,92,171,.07);border-radius:50%}
-.hero-visual .hv-badge{position:absolute;right:18px;bottom:14px;font-size:11px;color:#fff;background:var(--brand);padding:4px 10px;border-radius:5px;letter-spacing:.5px}
+/* Weekly panorama */
+.weekly-panorama{border:1px solid var(--line);border-radius:12px;padding:20px 24px 22px;background:linear-gradient(135deg,#fff 0%,var(--brand-soft2) 100%)}
+.weekly-summary{font-size:16px;line-height:1.8;color:var(--ink2);background:#fff;border-left:3px solid var(--brand);border-radius:0 8px 8px 0;padding:12px 16px}
+.weekly-refs{display:flex;flex-wrap:wrap;gap:6px}
+.weekly-ref{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--brand);background:var(--brand-soft2);border:1px solid #dbe8f5;border-radius:12px;padding:2px 9px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.weekly-ref:hover{border-color:var(--brand)}
+.weekly-lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:16px}
+.weekly-list{background:#fff;border:1px solid var(--line);border-radius:10px;padding:13px 16px}
+.weekly-list h4{font-size:14px;color:var(--brand);margin-bottom:9px}
+.weekly-list ul{list-style:none;display:flex;flex-direction:column;gap:9px}
+.weekly-list li{font-size:13px;line-height:1.7;color:#555}
+.weekly-list li .weekly-refs{margin-top:5px}
+.weekly-empty{padding:18px 4px}
+.head-col .weekly-panorama{padding:16px 18px 18px}
+.head-col .weekly-summary{font-size:15px;line-height:1.75;padding:10px 14px}
+.head-col .weekly-lists{margin-top:14px}
+.head-col .weekly-list{padding:12px 14px}
 .related-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;border-top:1px solid var(--line);padding-top:16px}
 .related-card .src{font-size:12px;color:var(--muted);margin-bottom:6px}
 .related-card .t{font-size:15px;font-weight:600;line-height:1.5;cursor:pointer;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -296,6 +305,8 @@ main{max-width:1200px;margin:auto;padding:28px 24px 70px;min-height:70vh}
 .refresh-foot b{color:var(--brand)}
 
 @media(max-width:900px){
+  .weekly-lists{grid-template-columns:1fr}
+  .weekly-panorama{padding:16px}
   .home-grid{grid-template-columns:1fr;gap:26px}
   .focus-col{border-left:none;border-top:1px solid var(--line);padding-left:0;padding-top:22px}
   .hero-title{font-size:29px}
@@ -895,10 +906,9 @@ function renderHome(){
     '<div class="hero-title" onclick="openDetail(\''+heroItem.id+'\')">'+esc(heroItem.t)+'</div>'+
     '<div class="hero-meta">'+esc(heroItem.d)+'　·　'+heroItem.src.map(function(x){return esc(x.n)}).join(' / ')+'</div>'+
     '<div class="hero-summary">'+esc(heroItem.s)+'</div>'+homeTagHTML(heroItem)+
-    '<div class="hero-visual"><div class="hv-left"><div class="hv-kicker">FUNDNEWS WEEKLY</div><div class="hv-title">本周新闻全景</div><div class="hv-sub">'+esc(DB.meta.window)+'　·　5 大标签　·　'+DB.meta.newsCount+' 条专文</div></div><div class="hv-rings"></div><div class="hv-badge">FUNDNEWS</div></div>'+
     '<div class="related-grid">'+relatedItems.map(function(x){
       return '<div class="related-card"><div class="src">'+esc(x.src[0].n)+'</div><div class="t" onclick="openDetail(\''+x.id+'\')">'+esc(x.t)+'</div></div>';
-    }).join('')+'</div></div>'+
+    }).join('')+'</div>'+renderWeekly()+'</div>'+
     '<div class="focus-col"><div class="section-head"><h2>高风险关注</h2><span class="en">/ Risk Watch</span><span class="right" onclick="go(\'home\')">全部板块 →</span></div>'+
     '<div class="focus-list">'+focus.map(function(x){
       return '<div class="focus-item"><div class="fi-tag">'+esc(x.cat)+'</div>'+
@@ -907,6 +917,40 @@ function renderHome(){
         '<div class="fi-snippet">'+esc(x.s)+'</div>'+homeTagHTML(x)+'</div>';
     }).join('')+'</div></div></div>'+archiveHTML();
   document.getElementById('main').innerHTML=h;
+}
+
+/* ---------- 首页本周新闻全景 ---------- */
+function findItemByUrl(u){
+  var found=null;
+  DB.sections.forEach(function(s){s.items.forEach(function(it){if(!found&&it.u===u)found=it})});
+  return found;
+}
+function weeklyRefHTML(refs){
+  if(!refs||!refs.length)return '';
+  return '<div class="weekly-refs">'+refs.map(function(r){
+    var label=esc(r.source||'来源')+' · '+esc(r.date||'');
+    var tip=esc(r.title||'');
+    var item=r.url?findItemByUrl(r.url):null;
+    if(item)return '<button type="button" class="weekly-ref" title="'+tip+'" onclick="openDetail(\''+item.id+'\')">'+label+'</button>';
+    if(r.url)return '<a class="weekly-ref" title="'+tip+'" href="'+esc(r.url)+'" target="_blank" rel="noopener">'+label+' ↗</a>';
+    return '<span class="weekly-ref" title="'+tip+'">'+label+'</span>';
+  }).join('')+'</div>';
+}
+function weeklyListHTML(title,arr){
+  if(!arr||!arr.length)return '';
+  return '<div class="weekly-list"><h4>'+title+'</h4><ul>'+arr.map(function(x){
+    return '<li>'+esc(x.text||'')+weeklyRefHTML(x.refs)+'</li>';
+  }).join('')+'</ul></div>';
+}
+function renderWeekly(){
+  var w=DB.weekly||{};
+  var head='<div class="section-head" style="margin-top:24px"><h2>本周新闻全景</h2><span class="en">/ Weekly Panorama</span><span class="right">'+esc(DB.meta.window||'')+'</span></div>';
+  if(!w.summary){
+    return head+'<div class="weekly-panorama"><div class="empty-note weekly-empty">本期周报尚未生成，完成一周汇总后会自动展示。</div></div>';
+  }
+  var lists=(w.drivers&&w.drivers.length)||(w.next_week&&w.next_week.length)
+    ? '<div class="weekly-lists">'+weeklyListHTML('本周核心驱动',w.drivers)+weeklyListHTML('下周关注',w.next_week)+'</div>':'';
+  return head+'<div class="weekly-panorama"><div class="weekly-summary">'+esc(w.summary)+'</div>'+lists+'</div>';
 }
 
 var SECTION_MAP={macro:0,market:1,industry:2,company:3,overseas:4};

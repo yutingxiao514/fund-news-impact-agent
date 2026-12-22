@@ -12,7 +12,7 @@
     py -3 tools/export_report.py                        # 今天为窗口终点，天数按设置
     py -3 tools/export_report.py --date 2026-12-17 --window-days 7
 """
-import argparse, datetime, sys
+import argparse, datetime, json, sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -117,6 +117,18 @@ def build_sections(start, end):
     return sections, excluded
 
 
+def load_weekly(end):
+    """读取首页本周新闻全景（不存在或损坏时返回空对象，页面降级展示）。"""
+    p = DB / "weekly" / (end + ".json")
+    if not p.exists():
+        return {}
+    try:
+        data = json.loads(p.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
 def main():
     ap = argparse.ArgumentParser(description="db -> report_data_generated.py")
     ap.add_argument("--date", help="窗口终点日期 YYYY-MM-DD（默认今天）")
@@ -145,6 +157,8 @@ def main():
     except Exception:
         impact_n = hist_n = inst_n = 0
 
+    weekly = load_weekly(end)
+
     body = []
     body.append("# -*- coding: utf-8 -*-")
     body.append("# 本文件由 tools/export_report.py 从 db/ 自动生成，请勿手改；")
@@ -153,6 +167,7 @@ def main():
     body.append("                           METHOD_LIST, INST_NOTES)")
     body.append("")
     body.append(py_literal("NEWS_SECTIONS", sections))
+    body.append(py_literal("WEEKLY_MARKET", weekly))
     body.append('REFRESH_STATS = {"news": %d, "institutions": %d, "impacts": %d, "histories": %d}'
                 % (n_news, inst_n, impact_n, hist_n))
     body.append("")
@@ -178,9 +193,10 @@ def main():
     })
     save_meta(meta)
 
-    print("已生成视图：%s（窗口 %s，%d 天；news=%d sections=%d；剔除 窗口外=%d 日期未核实=%d）"
+    print("已生成视图：%s（窗口 %s，%d 天；news=%d sections=%d；剔除 窗口外=%d 日期未核实=%d；本周全景=%s）"
           % (out, window_label, days, n_news, len(sections),
-             excluded.get("out_of_window", 0), excluded.get("no_date", 0)))
+             excluded.get("out_of_window", 0), excluded.get("no_date", 0),
+             "有" if weekly.get("summary") else "无"))
 
 
 if __name__ == "__main__":

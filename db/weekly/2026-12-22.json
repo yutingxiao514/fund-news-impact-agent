@@ -1,0 +1,208 @@
+{
+  "date": "2026-12-22",
+  "window_start": "2026-12-16",
+  "window_end": "2026-12-22",
+  "window_days": 7,
+  "generated_at": "2026-12-22T17:51:53",
+  "summary": "本周跨境ETF溢价近40%多只停牌、QDII限购收紧，宽基与半导体ETF持续吸金，10年期国债收益率创新低，叠加海外央行紧缩分化，基金公司需强化溢价风控与产品布局节奏。",
+  "drivers": [
+    {
+      "text": "跨境ETF溢价最高近40%、多只纳指产品停牌，QDII限购收紧至个位数，销售端须前置溢价风险提示与适当性管理。",
+      "refs": [
+        {
+          "event_id": "ev-20261218-037",
+          "title": "跨境ETF溢价最高近40%，基金公司集体提示风险",
+          "url": "https://fund.eastmoney.com/a/202612173958263811.html",
+          "source": "东方财富网",
+          "date": "12月17日"
+        },
+        {
+          "event_id": "ev-20261218-124",
+          "title": "纳指科技ETF景顺收盘溢价达38.25%，高溢价风险凸显",
+          "url": "https://www.chnfund.com/article/ff0ddb11-b803-1718-66de-3a2598fa5ef1",
+          "source": "中国基金报",
+          "date": "12月18日"
+        },
+        {
+          "event_id": "ev-20261218-059",
+          "title": "年末QDII申购调整潮起 热门产品再现个位数限购、跨境ETF溢价高企",
+          "url": "https://fund.eastmoney.com/a/202612163956957160.html",
+          "source": "东方财富网",
+          "date": "12月16日"
+        },
+        {
+          "event_id": "ev-20261218-120",
+          "title": "纳指ETF国泰溢价显著，12月18日盘中临时停牌一小时",
+          "url": "https://www.chnfund.com/article/be6b4a99-f8c5-cc50-52cd-3a2598faf357",
+          "source": "中国基金报",
+          "date": "12月18日"
+        }
+      ]
+    },
+    {
+      "text": "股票ETF12月净申购超千亿元，半导体ETF吸金超320亿元并多次被动举牌，产品布局提速同时需强化持仓披露合规。",
+      "refs": [
+        {
+          "event_id": "ev-20261218-039",
+          "title": "12月股票型ETF净申购规模已超千亿元",
+          "url": "https://fund.eastmoney.com/a/202612173958163134.html",
+          "source": "东方财富网",
+          "date": "12月17日"
+        },
+        {
+          "event_id": "ev-20261218-040",
+          "title": "超320亿元涌入半导体ETF，六次被动举牌引发关注",
+          "url": "https://fund.eastmoney.com/a/202612173958140710.html",
+          "source": "东方财富网",
+          "date": "12月17日"
+        },
+        {
+          "event_id": "ev-20261222-041",
+          "title": "科创ETF规模份额猛增，8家科创板公司被动举牌",
+          "url": "https://www.cls.cn/detail/2568445",
+          "source": "财联社头条",
+          "date": "12月22日"
+        },
+        {
+          "event_id": "ev-20261218-058",
+          "title": "科创半导体ETF华夏规模破700亿，规模增长促成六次举牌，谁在借道布局半导体",
+          "url": "https://fund.eastmoney.com/a/202612163957067671.html",
+          "source": "东方财富网",
+          "date": "12月16日"
+        }
+      ]
+    },
+    {
+      "text": "10年期国债收益率下破1.49%创年内新低，央行逆回购维持1.25%并净回笼，固收关注跨年资金波动与久期风险。",
+      "refs": [
+        {
+          "event_id": "ev-20261216-009",
+          "title": "10年期国债收益率下破1.49%：年末债市的“抢跑”与分歧",
+          "url": "https://finance.eastmoney.com/a/202612163956790810.html",
+          "source": "新华财经（东方财富转载）",
+          "date": "12月16日"
+        },
+        {
+          "event_id": "ev-20261216-005",
+          "title": "央行12月16日开展535亿元隔夜逆回购，单日净回笼1280亿元，资金面整体偏紧",
+          "url": "https://finance.eastmoney.com/a/202612163957050740.html",
+          "source": "新华财经（东方财富转载）",
+          "date": "12月16日"
+        },
+        {
+          "event_id": "ev-20261221-084",
+          "title": "央行开展3960亿元隔夜逆回购操作，中标利率1.25%",
+          "url": "https://www.chnfund.com/article/4a7154c1-68de-5f29-ba19-3a25a85d3c81",
+          "source": "中国基金报",
+          "date": "12月21日"
+        },
+        {
+          "event_id": "ev-20261221-170",
+          "title": "央行资金调控长端节奏，关注跨年流动性投放",
+          "url": "https://www.cnfin.com/yw-lb/detail/20261221/4511793_1.html",
+          "source": "新华财经",
+          "date": "12月21日"
+        }
+      ]
+    },
+    {
+      "text": "海外央行紧缩分化，日央行偏鹰、欧央行观望，叠加纳指与芯片股波动，QDII及科技产品须做好预期管理与波动披露。",
+      "refs": [
+        {
+          "event_id": "ev-20261218-143",
+          "title": "英央行意外按兵不动、欧央行释放观望信号，全球加息阵营趋于分化",
+          "url": "https://www.cls.cn/detail/2565630",
+          "source": "财联社头条",
+          "date": "12月18日"
+        },
+        {
+          "event_id": "ev-20261218-201",
+          "title": "大和证券：日本央行政策声明偏鹰，暗示仍有进一步收紧空间",
+          "url": "https://www.chnfund.com/article/61fff48f-aa1b-7715-19b3-3a2599fd9ceb",
+          "source": "中国基金报",
+          "date": "12月18日"
+        },
+        {
+          "event_id": "ev-20261218-148",
+          "title": "英伟达大涨近12%带动美股科技股，纳指涨超4%",
+          "url": "https://www.cls.cn/detail/2565533",
+          "source": "财联社头条",
+          "date": "12月18日"
+        },
+        {
+          "event_id": "ev-20261218-136",
+          "title": "美股纳指100期货跌超1%，科技成长盘前承压",
+          "url": "https://news.10jqka.com.cn/20261218/c683024363.shtml",
+          "source": "同花顺",
+          "date": "12月18日"
+        }
+      ]
+    }
+  ],
+  "next_week": [
+    {
+      "text": "跟踪美国11月核心PCE物价指数及市场对美联储加息路径的预期变化。",
+      "refs": [
+        {
+          "event_id": "ev-20261221-028",
+          "title": "美股节前迎核心PCE通胀考验，华尔街期待圣诞行情回归",
+          "url": "https://www.cls.cn/detail/2566881",
+          "source": "财联社头条",
+          "date": "12月20日"
+        },
+        {
+          "event_id": "ev-20261218-103",
+          "title": "美11月核心PPI超预期 加息担忧再起",
+          "url": "https://city.sina.cn/finance/2026-12-16/detail-inkehqav1884640.d.html?vt=4&cid=76601&node_id=76601",
+          "source": "搜索结果",
+          "date": "12月16日"
+        }
+      ]
+    },
+    {
+      "text": "跟踪跨年时点央行公开市场投放与资金面波动。",
+      "refs": [
+        {
+          "event_id": "ev-20261221-170",
+          "title": "央行资金调控长端节奏，关注跨年流动性投放",
+          "url": "https://www.cnfin.com/yw-lb/detail/20261221/4511793_1.html",
+          "source": "新华财经",
+          "date": "12月21日"
+        },
+        {
+          "event_id": "ev-20261221-084",
+          "title": "央行开展3960亿元隔夜逆回购操作，中标利率1.25%",
+          "url": "https://www.chnfund.com/article/4a7154c1-68de-5f29-ba19-3a25a85d3c81",
+          "source": "中国基金报",
+          "date": "12月21日"
+        }
+      ]
+    },
+    {
+      "text": "关注跨境ETF高溢价停牌复牌及QDII申购限额调整的后续公告。",
+      "refs": [
+        {
+          "event_id": "ev-20261218-120",
+          "title": "纳指ETF国泰溢价显著，12月18日盘中临时停牌一小时",
+          "url": "https://www.chnfund.com/article/be6b4a99-f8c5-cc50-52cd-3a2598faf357",
+          "source": "中国基金报",
+          "date": "12月18日"
+        },
+        {
+          "event_id": "ev-20261218-126",
+          "title": "纳指100ETF博时因大幅溢價，12月18日开市至10:30临时停牌",
+          "url": "https://www.chnfund.com/article/b8cf6827-477d-bee9-3e43-3a2598fa469e",
+          "source": "中国基金报",
+          "date": "12月18日"
+        },
+        {
+          "event_id": "ev-20261218-059",
+          "title": "年末QDII申购调整潮起 热门产品再现个位数限购、跨境ETF溢价高企",
+          "url": "https://fund.eastmoney.com/a/202612163956957160.html",
+          "source": "东方财富网",
+          "date": "12月16日"
+        }
+      ]
+    }
+  ]
+}
