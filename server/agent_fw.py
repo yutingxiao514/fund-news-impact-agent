@@ -5,7 +5,6 @@
 工具实现统一在 server/agent_tools.py（同一套逻辑，两套实现共用）。
 对外接口保持与 legacy 一致：run_chat(message, event_id=None, history=None) -> {reply, mutated, actions}
 """
-import datetime
 import os
 import sys
 from pathlib import Path
@@ -17,7 +16,7 @@ sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "server")]
 import llm  # noqa: E402  同时负责加载 .env
 import agent_tools as T  # noqa: E402
 from agent_tools import _latest_date, _latest_assessment, _find_event  # noqa: E402
-from agent import SYSTEM  # noqa: E402  两套实现共用同一提示词，避免行为漂移
+from agent import SYSTEM, build_system  # noqa: E402  两套实现共用同一提示词与按需加载，避免行为漂移
 
 from pydantic_ai import Agent, RunContext  # noqa: E402
 from pydantic_ai.models.openai import OpenAIChatModel  # noqa: E402
@@ -123,8 +122,7 @@ def run_chat(message, event_id=None, history=None):
         return {"reply": "未配置 DEEPSEEK_API_KEY，无法启用对话分析。请把 .env 里 DEEPSEEK_API_KEY 填好后重启服务；"
                          "当前仍可查看报告与使用页面上的采集设置。", "mutated": False, "actions": []}
     date = _latest_date()
-    agent = _build_agent(SYSTEM + "\n当前最新数据日期：%s；今天日期：%s（北京时间）。"
-                         % (date, datetime.date.today().isoformat()))
+    agent = _build_agent(build_system(message, date))
     msgs = _history_to_messages(history)
     ctx = ""
     if event_id:

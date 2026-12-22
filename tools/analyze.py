@@ -14,8 +14,8 @@
     py -3 tools/analyze.py --date 2026-12-17 --limit 5
     py -3 tools/analyze.py --date 2026-12-17 --no-merge   # 只分析不合并
 """
-import argparse, datetime, json, sys
-from concurrent.futures import ThreadPoolExecutor
+import argparse, datetime, json, sys, time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -27,7 +27,7 @@ import dates  # noqa: E402
 import llm  # noqa: E402
 import cluster  # noqa: E402
 
-SYSTEM = """你是专业基金从业人员（公募/资管视角），对一条基金相关新闻做结构化分析。
+SYSTEM = """你是专业基金从业人员，对一条基金相关新闻做结构化分析。
 只输出一个 JSON 对象，不要解释、不要 markdown 代码块。字段：
 {
  "cat": "宏观政策|市场资金|行业产业|公司主体|海外跨境 之一",
@@ -42,7 +42,8 @@ SYSTEM = """你是专业基金从业人员（公募/资管视角），对一条�
 2. view 必须 1~3 句，每句一句话，结论先行：方向判断、核心逻辑、受益/受损方。
 3. 风险：有风险才写 risk（level 三档 + 每条一句话的 points + 一句话 basis 文字说明）；无风险写 null，禁止硬凑低风险。
 4. 事实必须来自给定原文标题与摘要，不得编造数据或链接；信息不足时 need_review=true 且 risk 可保守。
-5. 不使用任何打分、分数、百分比评级。"""
+5. 不使用任何打分、分数、百分比评级。
+6. 涉及影响推演时：点明直接原因与深层背景；引用历史同类事件或历史数据必须能标注来源与时间，无依据的不写、不编造；按基金类型传导时只写有明确影响逻辑或实质影响的类型，其余不写；不输出具体投资建议。"""
 
 
 def pending_raws(date):
@@ -168,12 +169,125 @@ def _latest_assessment(event_id):
     return best
 
 
+REANALYZE_MARKER = "全量重分析：按新规则重做影响分析（历史对照 + 基金类型传导）"
+
+
+def _active_events():
+    events = []
+    for day in all_days("events"):
+        for e in read_jsonl(DB / "events" / (day + ".jsonl")):
+            if not e.get("merged_into"):
+                events.append(e)
+    return events
+
+
+def _raw_index():
+    out = {}
+    for day in all_days("raw_news"):
+        for r in read_jsonl(DB / "raw_news" / (day + ".jsonl")):
+            out[r["raw_id"]] = r
+    return out
+
+
+def _latest_assessments():
+    best = {}
+    for day in all_days("assessments"):
+        for a in read_jsonl(DB / "assessments" / (day + ".jsonl")):
+            if a.get("superseded_by"):
+                continue
+            cur = best.get(a["event_id"])
+            if cur is None or a.get("revision", 1) >= cur.get("revision", 1):
+                best[a["event_id"]] = a
+    return best
+
+
+def _event_payload(event, raws):
+    """把事件及其成员报道拼成 LLM 分析输入（与单条 raw 同格式）。"""
+    member_ids = event.get("member_raw_ids") or []
+    main = raws.get(member_ids[0]) if member_ids else None
+    if main is None:
+        main = {"source": {}, "summary": "", "published": event.get("pub_date") or ""}
+    summary = event.get("summary") or main.get("summary") or ""
+    others = []
+    for rid in member_ids[1:]:
+        r = raws.get(rid)
+        if r and r.get("title") and r["title"] not in others:
+            others.append(r["title"])
+    if others:
+        summary += "（同事件其他报道标题：" + "；".join(others[:4]) + "）"
+    return {"source": main.get("source") or {}, "title": event.get("title", ""),
+            "summary": summary,
+            "published": main.get("published") or event.get("pub_date") or ""}
+
+
+def _reanalyze_call(payload, date):
+    last = None
+    for _ in range(2):
+        try:
+            return _llm_analyze(payload, date)
+        except Exception as e:
+            last = e
+            time.sleep(1.0)
+    raise last
+
+
+def reanalyze_all(date):
+    """对全部未合并事件重新生成观点与风险评级，追加更高 revision 的 assessment（可断点续跑）。"""
+    if not llm.available():
+        print("!! 未配置 DEEPSEEK_API_KEY，跳过全量重分析")
+        return
+    all_events = _active_events()
+    raws, latest = _raw_index(), _latest_assessments()
+    events = [e for e in all_events
+              if (latest.get(e["event_id"]) or {}).get("reason") != REANALYZE_MARKER]
+    print("全量重分析：未合并事件 %d 个，已完成跳过 %d 个，本轮重分析 %d 个"
+          % (len(all_events), len(all_events) - len(events), len(events)), flush=True)
+    if not events:
+        return
+    ids = [a.get("assessment_id") for day in all_days("assessments")
+           for a in read_jsonl(DB / "assessments" / (day + ".jsonl"))]
+    done = fail = 0
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        futs = {ex.submit(_reanalyze_call, _event_payload(e, raws), date): e for e in events}
+        for fut in as_completed(futs):
+            ev = futs[fut]
+            old = latest.get(ev["event_id"]) or {}
+            try:
+                res = fut.result()
+            except Exception as e:
+                fail += 1
+                print("  FAIL %s %s：%s" % (ev["event_id"], ev.get("title", "")[:24], e), flush=True)
+                continue
+            aid = next_ids("as", date, ids, 1)[0]
+            ids.append(aid)
+            rec = {
+                "assessment_id": aid, "event_id": ev["event_id"], "date": date,
+                "level": res["level"], "view": res["view"],
+                "risk_points": [{"text": p} for p in res["points"]],
+                "evidence_urls": old.get("evidence_urls") or [ev.get("url", "")],
+                "assessor": "agent", "revision": int(old.get("revision", 1)) + 1,
+                "reason": REANALYZE_MARKER, "reason_source": "llm",
+                "basis": res["basis"], "pattern_key": old.get("pattern_key", ""),
+            }
+            append_jsonl(DB / "assessments" / (date + ".jsonl"), [rec])
+            done += 1
+            if done % 25 == 0 or done == len(events):
+                print("  进度：%d/%d 完成（失败 %d）" % (done, len(events), fail), flush=True)
+    print("全量重分析完成：成功 %d / 失败 %d / 总计 %d" % (done, fail, len(events)))
+
+
 def main():
     ap = argparse.ArgumentParser(description="待分析 raw → events/assessments（LLM，含聚类合并）")
     ap.add_argument("--date", default=datetime.date.today().isoformat())
     ap.add_argument("--limit", type=int, default=0, help="最多分析多少条；0=不限（默认一次处理完当日全部待分析 raw）")
     ap.add_argument("--no-merge", action="store_true", help="只分析不做同事件合并")
+    ap.add_argument("--reanalyze", action="store_true",
+                    help="全量重新分析：对全部未合并事件重新生成观点与风险评级（追加更高 revision，可断点续跑）")
     a = ap.parse_args()
+
+    if a.reanalyze:
+        reanalyze_all(a.date)
+        return
 
     raws = pending_raws(a.date)
     if not raws:

@@ -229,33 +229,42 @@ def _to_pub_date(v):
 
 
 def parse_cls_headlines(html, limit=40):
-    """解析财联社首页内嵌 __NEXT_DATA__ 里的头条（top_article + depth_list）。"""
+    """从财联社首页公开服务端数据读取头条，避免依赖过期签名。
+
+    解析 __NEXT_DATA__ 中 assembleData 的 top_article + depth_list，跳过广告位。
+    """
     import json as _json
     m = re.search(r'<script\b[^>]*\bid=[\'"]__NEXT_DATA__[\'"][^>]*>(.*?)</script>', html, re.S)
     if not m:
         raise RuntimeError("财联社头条页面缺少公开新闻数据")
     try:
         props = _json.loads(m.group(1)).get("props", {}).get("pageProps", {})
-    except ValueError as e:
+    except (ValueError, KeyError, TypeError) as e:
         raise RuntimeError("财联社头条页面数据结构已变化") from e
     assemble = props.get("assembleData") or {}
     items = (assemble.get("top_article") or []) + (assemble.get("depth_list") or [])
     if not isinstance(items, list) or not items:
         raise RuntimeError("财联社头条未返回新闻列表，页面结构可能已变化")
-    out, seen = [], set()
+    out, seen_ids, seen_titles, valid = [], set(), set(), 0
     for x in items:
         if not isinstance(x, dict) or x.get("is_ad"):
             continue
-        aid = x.get("id")
+        aid = str(x.get("id") or "").strip()
         title = _plain(x.get("title"))
-        if not aid or not title or aid in seen:
+        published = _to_pub_date(x.get("ctime"))
+        if not aid or not title or not published:
             continue
-        seen.add(aid)
+        valid += 1
+        if aid in seen_ids or title in seen_titles:
+            continue
+        seen_ids.add(aid)
+        seen_titles.add(title)
         out.append({"title": title, "url": "https://www.cls.cn/detail/%s" % aid,
-                    "summary": _plain(x.get("brief")),
-                    "published": _to_pub_date(x.get("ctime"))})
+                    "summary": _plain(x.get("brief")), "published": published})
         if len(out) >= limit:
             break
+    if not valid:
+        raise RuntimeError("财联社头条未返回有效新闻，页面结构可能已变化")
     return out
 
 
