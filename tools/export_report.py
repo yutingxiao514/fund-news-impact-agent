@@ -94,6 +94,8 @@ def build_sections(start, end):
             it = {"t": e.get("title", ""), "u": e.get("url", ""),
                   "s": e.get("summary", ""), "src": src,
                   "d": dates.format_label(e.get("pub_date"))}
+            if e.get("tags"):
+                it["tags"] = list(e["tags"])
             if a.get("view"):
                 it["view"] = list(a["view"])
             if a.get("level") in LEVELS and a.get("risk_points"):

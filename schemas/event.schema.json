@@ -19,6 +19,7 @@
     "merged_into": {"type": "string"},
     "series_id": {"type": "string"},
     "need_review": {"type": "boolean"},
+    "tags": {"type": "array", "items": {"type": "string", "enum": ["ETF", "科技", "AI", "黄金"]}},
     "fact_vs_view": {"type": "string"}
   }
 }

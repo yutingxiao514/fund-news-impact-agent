@@ -37,14 +37,44 @@ button{font-family:inherit;cursor:pointer;border:none;background:none;color:inhe
 
 /* ---------- Nav ---------- */
 .nav-wrap{border-top:1px solid var(--line)}
-.nav-inner{max-width:1200px;margin:auto;padding:0 24px;display:flex;align-items:center;gap:4px;overflow-x:auto;scrollbar-width:none}
-.nav-inner::-webkit-scrollbar{display:none}
+.nav-inner{max-width:1200px;margin:auto;padding:0 24px;display:flex;align-items:center;gap:4px}
+.nav-strip{display:flex;align-items:center;gap:4px;overflow-x:auto;scrollbar-width:none;min-width:0}
+.nav-strip::-webkit-scrollbar{display:none}
 .nav-btn{padding:13px 15px;font-size:15px;color:#555;white-space:nowrap;border-bottom:2px solid transparent;transition:.18s;flex-shrink:0}
 .nav-btn:hover{color:var(--brand)}
 .nav-btn.active{color:var(--brand);font-weight:700;border-bottom-color:var(--brand);background:linear-gradient(180deg,transparent,var(--brand-soft2))}
 .nav-spacer{flex:1}
 .nav-db{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);white-space:nowrap;border:1px solid var(--line);border-radius:20px;padding:6px 12px}
 .nav-db b{color:var(--brand);font-weight:700}
+.nav-other{position:relative;flex-shrink:0}
+.nav-btn.other-btn{display:inline-flex;align-items:center;gap:4px}
+.nav-btn.other-btn svg{width:13px;height:13px;transition:transform .18s}
+.nav-btn.other-btn[aria-expanded="true"] svg{transform:rotate(180deg)}
+.nav-other-menu{position:absolute;top:100%;right:0;margin-top:6px;min-width:220px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.12);padding:8px;z-index:70;display:flex;flex-direction:column;gap:2px}
+.nav-menu-label{font-size:11px;color:#aaa;padding:6px 10px 3px;letter-spacing:.3px}
+.nav-menu-item{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:7px;font-size:14px;color:#444;text-align:left;width:100%;white-space:nowrap}
+.nav-menu-item:hover{background:var(--brand-soft2);color:var(--brand)}
+.nav-menu-item.active{color:var(--brand);font-weight:700;background:var(--brand-soft)}
+.nav-menu-sep{height:1px;background:var(--line);margin:6px 4px}
+.nav-customize{color:var(--brand);font-weight:600}
+.tag-chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.tag-chip{padding:7px 16px;border-radius:18px;border:1px solid var(--line);font-size:13px;color:#555;background:#fff;transition:.15s}
+.tag-chip:hover{border-color:var(--brand);color:var(--brand)}
+.tag-chip.active{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+.nav-editor-tip{font-size:13px;color:#888;line-height:1.7;margin-bottom:12px}
+.nav-editor-group{border:1px solid var(--line);border-radius:9px;padding:10px 14px;margin-bottom:12px}
+.nav-editor-title{font-size:13px;font-weight:700;color:#555;margin-bottom:6px}
+.nav-editor-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid #f5f5f5;font-size:14px}
+.nav-editor-row:last-child{border-bottom:none}
+.nav-editor-row label{display:flex;align-items:center;gap:8px;flex:1;cursor:pointer}
+.nav-editor-order{display:flex;gap:5px}
+.nav-editor-order button{width:28px;height:28px;border:1px solid var(--line);border-radius:6px;color:#666;font-size:14px;line-height:1}
+.nav-editor-order button:hover:not(:disabled){border-color:var(--brand);color:var(--brand)}
+.nav-editor-order button:disabled{opacity:.35;cursor:default}
+.nav-editor-empty{font-size:12px;color:#aaa;padding:6px 0}
+.nav-editor-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}
+.nav-cancel{border:1px solid var(--line);border-radius:7px;padding:9px 16px;font-size:13px;color:#666;background:#fff}
+.nav-cancel:hover{border-color:#ccc}
 
 /* ---------- Main ---------- */
 main{max-width:1200px;margin:auto;padding:28px 24px 70px;min-height:70vh}
@@ -376,6 +406,21 @@ body.api-on .api-only{display:inline-flex}
   </div>
 </div>
 
+<!-- 自定义导航弹窗 -->
+<div class="about" id="navEditor" onclick="if(event.target===this)closeNavEditor()">
+  <div class="about-box">
+    <button class="about-close" onclick="closeNavEditor()">×</button>
+    <h3>自定义导航</h3>
+    <p class="nav-editor-tip">勾选要固定在顶部导航的一级入口，可用上下箭头调整顺序；未固定的入口和二级分类会收进「其他」。</p>
+    <div id="navEditorBody"></div>
+    <div class="nav-editor-actions">
+      <button class="nav-cancel" onclick="resetNavEditor()">恢复默认</button>
+      <button class="nav-cancel" onclick="closeNavEditor()">取消</button>
+      <button class="db-btn" onclick="saveNavEditor()">保存</button>
+    </div>
+  </div>
+</div>
+
 <!-- 对话抽屉（后端可用时启用） -->
 <div class="chat-drawer" id="chatDrawer">
   <div class="chat-head">
@@ -448,6 +493,20 @@ function uniqById(arr){var m={},out=[];arr.forEach(function(x){if(x&&!m[x.id]){m
 function stripTags(s){return String(s||'').replace(/<[^>]+>/g,'')}
 
 var NAVS=[{k:'home',n:'首页'},{k:'macro',n:'宏观政策'},{k:'market',n:'市场资金'},{k:'industry',n:'行业产业'},{k:'company',n:'公司主体'},{k:'overseas',n:'海外跨境'}];
+var OTHER_TAGS=['ETF','科技','AI','黄金'];
+var NAV_STORE_KEY='fundnews:nav:v1';
+function loadNavPaths(){
+  try{
+    var v=JSON.parse(localStorage.getItem(NAV_STORE_KEY)||'null');
+    if(Array.isArray(v)){
+      var ks=NAVS.map(function(n){return n.k}),out=[];
+      v.forEach(function(k){if(ks.indexOf(k)>=0&&out.indexOf(k)<0)out.push(k)});
+      return out;
+    }
+  }catch(e){}
+  return NAVS.map(function(n){return n.k});
+}
+var navPaths=loadNavPaths(),navDraft=[];
 var SECTION_DEFAULT=[
   {impacts:['im2','im1'],histories:['hi1','hi2'],insts:['i1','i3']},
   {impacts:['im3','im2','im4'],histories:['hi4','hi3'],insts:['i2','i1']},
@@ -475,7 +534,7 @@ var TOPIC_RULES=[
   {keys:['ETF','净流入','净申购','资金','南向','托底'],impacts:['im2'],histories:['hi1'],insts:['i1']}
 ];
 
-var state={view:'home',term:'',prev:'home'};
+var state={view:'home',term:'',prev:'home',tag:'',otherOpen:false};
 
 function relatedFor(item){
   var imp=[],his=[],ins=[];
@@ -602,12 +661,100 @@ function renderInstLinks(insts,impacts){
   }).join('')+'</div>';
 }
 
+function navLabel(k){var n=NAVS.filter(function(x){return x.k===k})[0];return n?n.n:k}
 function renderNav(){
-  var h=NAVS.map(function(n){
-    return '<button class="nav-btn '+(state.view===n.k?'active':'')+'" onclick="go(\''+n.k+'\')">'+n.n+'</button>';
+  var pinned=navPaths.filter(function(k){return NAVS.some(function(n){return n.k===k})});
+  var h=pinned.map(function(k){
+    return '<button class="nav-btn '+(state.view===k?'active':'')+'" onclick="go(\''+k+'\')">'+esc(navLabel(k))+'</button>';
   }).join('');
-  h+='<span class="nav-spacer"></span><div class="nav-db">'+esc(DB.meta.window||'')+' · 存档 <b>'+esc(DB.meta.dbId)+'</b> · '+DB.meta.newsCount+'条</div>';
-  document.getElementById('navInner').innerHTML=h;
+  var remaining=NAVS.filter(function(n){return navPaths.indexOf(n.k)<0});
+  var oh='<div class="nav-other" id="navOther">'+
+    '<button class="nav-btn other-btn '+(state.view==='tag'?'active':'')+'" onclick="toggleOther(event)" aria-expanded="'+(state.otherOpen?'true':'false')+'" aria-controls="otherMenu">其他 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 9l6 6 6-6"/></svg></button>';
+  if(state.otherOpen){
+    oh+='<div class="nav-other-menu" id="otherMenu">';
+    oh+='<div class="nav-menu-label">二级分类</div>';
+    OTHER_TAGS.forEach(function(t){
+      oh+='<button class="nav-menu-item '+(state.view==='tag'&&state.tag===t?'active':'')+'" onclick="goTag(\''+esc(t)+'\')">'+esc(t)+'</button>';
+    });
+    if(remaining.length){
+      oh+='<div class="nav-menu-sep"></div><div class="nav-menu-label">其他入口</div>';
+      remaining.forEach(function(n){
+        oh+='<button class="nav-menu-item" onclick="go(\''+n.k+'\')">'+esc(n.n)+'</button>';
+      });
+    }
+    oh+='<div class="nav-menu-sep"></div><button class="nav-menu-item nav-customize" onclick="openNavEditor(event)">自定义导航</button>';
+    oh+='</div>';
+  }
+  oh+='</div>';
+  var html='<div class="nav-strip">'+h+'</div>'+oh+'<span class="nav-spacer"></span><div class="nav-db">'+esc(DB.meta.window||'')+' · 存档 <b>'+esc(DB.meta.dbId)+'</b> · '+DB.meta.newsCount+'条</div>';
+  document.getElementById('navInner').innerHTML=html;
+}
+function toggleOther(e){
+  if(e)e.stopPropagation();
+  state.otherOpen=!state.otherOpen;
+  renderNav();
+}
+function renderTagPage(tag){
+  var items=[];
+  DB.sections.forEach(function(s){s.items.forEach(function(it){
+    if((it.tags||[]).indexOf(tag)>=0)items.push(it);
+  })});
+  var h='<div class="section-head"><h2>其他 · '+esc(tag)+'</h2><span class="en">/ '+esc(tag)+'</span>'+
+    '<span class="right">'+items.length+' 条相关新闻</span></div>';
+  h+='<div class="tag-chips">'+OTHER_TAGS.map(function(t){
+    return '<button class="tag-chip '+(t===tag?'active':'')+'" onclick="goTag(\''+esc(t)+'\')">'+esc(t)+'</button>';
+  }).join('')+'</div>';
+  h+=items.length?items.map(newsRowHTML).join(''):'<div class="empty-note">该分类暂无相关新闻。</div>';
+  h+=archiveHTML();
+  document.getElementById('main').innerHTML=h;
+}
+function goTag(tag){
+  state.view='tag';state.tag=tag;state.term='';state.otherOpen=false;
+  document.getElementById('searchInput').value='';
+  closeDetail();renderNav();renderTagPage(tag);
+  window.scrollTo(0,0);
+}
+function openNavEditor(e){
+  if(e)e.stopPropagation();
+  state.otherOpen=false;navDraft=navPaths.slice();
+  renderNavEditor();renderNav();
+  document.getElementById('navEditor').classList.add('open');
+}
+function closeNavEditor(){document.getElementById('navEditor').classList.remove('open');}
+function renderNavEditor(){
+  var body=document.getElementById('navEditorBody');
+  var selected=navDraft.map(function(k){return NAVS.filter(function(n){return n.k===k})[0]}).filter(Boolean);
+  var unselected=NAVS.filter(function(n){return navDraft.indexOf(n.k)<0});
+  function group(title,items,pinned){
+    var h='<div class="nav-editor-group"><div class="nav-editor-title">'+title+'</div>';
+    if(!items.length)h+='<div class="nav-editor-empty">'+(pinned?'未固定入口':'所有入口均已固定')+'</div>';
+    items.forEach(function(n,idx){
+      h+='<div class="nav-editor-row"><label><input type="checkbox" '+(pinned?'checked':'')+' onchange="toggleNavDraft(\''+n.k+'\')">'+esc(n.n)+'</label>';
+      if(pinned){
+        h+='<div class="nav-editor-order"><button type="button" aria-label="上移'+esc(n.n)+'" '+(idx===0?'disabled':'')+' onclick="moveNavDraft(\''+n.k+'\',-1)">↑</button><button type="button" aria-label="下移'+esc(n.n)+'" '+(idx===items.length-1?'disabled':'')+' onclick="moveNavDraft(\''+n.k+'\',1)">↓</button></div>';
+      }
+      h+='</div>';
+    });
+    return h+'</div>';
+  }
+  body.innerHTML=group('顶部导航',selected,true)+group('其他',unselected,false);
+}
+function toggleNavDraft(k){
+  var i=navDraft.indexOf(k);
+  if(i>=0)navDraft.splice(i,1);else navDraft.push(k);
+  renderNavEditor();
+}
+function moveNavDraft(k,d){
+  var i=navDraft.indexOf(k),j=i+d;
+  if(i<0||j<0||j>=navDraft.length)return;
+  var tmp=navDraft[i];navDraft[i]=navDraft[j];navDraft[j]=tmp;
+  renderNavEditor();
+}
+function resetNavEditor(){navDraft=NAVS.map(function(n){return n.k});renderNavEditor();}
+function saveNavEditor(){
+  navPaths=navDraft.slice();
+  try{localStorage.setItem(NAV_STORE_KEY,JSON.stringify(navPaths));}catch(e){}
+  closeNavEditor();renderNav();
 }
 
 function newsRowRiskHTML(it){
@@ -622,8 +769,9 @@ function newsRowRiskHTML(it){
     (reason?'<span class="nr-reason"><b>理由：</b>'+esc(reason)+'</span>':'')+'</div>';
 }
 function newsRowHTML(it){
+  var tagHtml=(it.tags||[]).map(function(t){return '<span class="tag-chip" style="padding:2px 9px;font-size:11px;cursor:default">'+esc(t)+'</span>'}).join('');
   return '<div class="news-row" onclick="openDetail(\''+it.id+'\')">'+
-    '<div class="nr-top"><span class="cat">'+esc(it.cat)+'</span><span class="date">'+esc(it.d)+'</span></div>'+
+    '<div class="nr-top"><span class="cat">'+esc(it.cat)+'</span><span class="date">'+esc(it.d)+'</span>'+tagHtml+'</div>'+
     '<h3>'+esc(it.t)+'</h3>'+
     '<div class="sum">'+esc(it.s)+'</div>'+
     newsRowRiskHTML(it)+
@@ -778,7 +926,7 @@ function renderSectionPage(k){
 function renderSearchPage(term){
   var hits=[];
   DB.sections.forEach(function(s){s.items.forEach(function(it){
-    if((it.t+it.s+it.cat+it.src.map(function(x){return x.n}).join('')).toLowerCase().indexOf(term.toLowerCase())>=0)hits.push(it);
+    if((it.t+it.s+it.cat+(it.tags||[]).join(' ')+it.src.map(function(x){return x.n}).join('')).toLowerCase().indexOf(term.toLowerCase())>=0)hits.push(it);
   })});
   var h='<div class="section-head"><h2>搜索结果</h2><span class="en">/ Search</span><span class="right">“'+esc(term)+'” 命中 '+hits.length+' 条</span></div>';
   h+=hits.length?hits.map(newsRowHTML).join(''):'<div class="empty-note">没有匹配的新闻，试试其他关键词。</div>';
@@ -787,7 +935,7 @@ function renderSearchPage(term){
 }
 
 function go(k){
-  state.view=k;state.term='';
+  state.view=k;state.term='';state.tag='';state.otherOpen=false;
   document.getElementById('searchInput').value='';
   closeDetail();
   renderNav();
@@ -796,7 +944,7 @@ function go(k){
   window.scrollTo(0,0);
 }
 function onSearch(v){
-  state.term=v.trim();
+  state.term=v.trim();state.otherOpen=false;
   if(!state.term){go(state.prev==='search'?'home':state.prev);return}
   state.prev=state.view==='search'?'home':state.view;
   state.view='search';
@@ -1116,7 +1264,8 @@ function runNow(){
 }
 initApi();
 
-document.addEventListener('keydown',function(e){if(e.key==='Escape'){closeDetail();hideAbout();document.getElementById('refreshMask').classList.remove('open')}});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){closeDetail();hideAbout();document.getElementById('refreshMask').classList.remove('open');closeNavEditor();if(state.otherOpen){state.otherOpen=false;renderNav();}}});
+document.addEventListener('click',function(e){if(state.otherOpen&&!e.target.closest('#navOther')){state.otherOpen=false;renderNav();}});
 renderNav();renderHome();
 </script>
 </body>
