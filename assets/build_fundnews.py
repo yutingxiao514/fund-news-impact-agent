@@ -224,8 +224,8 @@ entry = {
 }
 index = [x for x in index if x.get("date") != DATE] + [entry]
 index.sort(key=lambda x: x.get("date", ""))
-# 只保留最近 7 天（含当天）的存档：索引与磁盘文件一起清理
-KEEP_DAYS = 7
+# 只保留最近 30 天（含当天）的存档：索引与磁盘文件一起清理
+KEEP_DAYS = 30
 try:
     cutoff = (datetime.date.fromisoformat(DATE) - datetime.timedelta(days=KEEP_DAYS - 1)).isoformat()
 except (TypeError, ValueError):
@@ -237,7 +237,7 @@ with open(idx_path, "w", encoding="utf-8") as f:
 with open(issue_path, "w", encoding="utf-8") as f:
     json.dump(data, f, ensure_ascii=False, indent=2)
 print("Archive index written:", idx_path, "issues =", len(index), "| archiveCount =", ARCHIVE_COUNT)
-# 删除超过 7 天的每日存档及旧版版本快照（YYYY-MM-DD-vNNN.json），不保留多余副本
+# 删除超过 30 天的每日存档及旧版版本快照（YYYY-MM-DD-vNNN.json），不保留多余副本
 removed = 0
 for name in os.listdir(DBDIR):
     if not name.endswith(".json") or name == "index.json":
