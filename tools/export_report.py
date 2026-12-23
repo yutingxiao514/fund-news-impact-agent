@@ -21,6 +21,7 @@ from common import (DB, ASSETS, SECTION_NAMES, read_jsonl, all_days,
                     load_meta, save_meta, py_literal)
 import sources as S
 import dates
+from kg import build_kg_views
 
 LEVELS = ("high", "mid", "low")
 
@@ -158,6 +159,8 @@ def main():
         impact_n = hist_n = inst_n = 0
 
     weekly = load_weekly(end)
+    # 知识图谱视图：按栏目名生成（不随首页时间窗裁剪，取新闻库内该栏目全部事件）
+    kg_views = build_kg_views()
 
     body = []
     body.append("# -*- coding: utf-8 -*-")
@@ -168,6 +171,7 @@ def main():
     body.append("")
     body.append(py_literal("NEWS_SECTIONS", sections))
     body.append(py_literal("WEEKLY_MARKET", weekly))
+    body.append(py_literal("KG_VIEWS", kg_views))
     body.append('REFRESH_STATS = {"news": %d, "institutions": %d, "impacts": %d, "histories": %d}'
                 % (n_news, inst_n, impact_n, hist_n))
     body.append("")

@@ -181,6 +181,7 @@ data = {
     },
     "sections": sections,
     "weekly": getattr(D, "WEEKLY_MARKET", {}) or {},
+    "kg": getattr(D, "KG_VIEWS", {}) or {},
     "impacts": D.IMPACT_SECTIONS,
     "histories": D.HISTORY_SECTIONS,
     "institutions": D.INST_SECTIONS,

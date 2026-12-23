@@ -1,0 +1,42 @@
+{
+  "date": "2026-12-23",
+  "generated_at": "2026-12-23T13:55:18",
+  "window_days": 7,
+  "events_by_cat": {
+    "宏观政策": 0,
+    "市场资金": 0,
+    "行业产业": 0,
+    "公司主体": 0,
+    "海外跨境": 0
+  },
+  "raw_count": 95,
+  "raw_pending_analysis": 95,
+  "tier1_hit": {
+    "amac": false,
+    "csrc": false,
+    "pbc": false
+  },
+  "channels": {
+    "program": {
+      "sources_ok": 6,
+      "sources_fail": [],
+      "candidates": 120,
+      "skipped_no_date": 1
+    },
+    "search": {
+      "configured": true,
+      "queries": 28,
+      "candidates": 9,
+      "skipped_out_of_window": 39,
+      "skipped_no_date": 69
+    },
+    "ingested_raw": 95,
+    "skipped_dup": 34,
+    "window": {
+      "start": "2026-12-17",
+      "end": "2026-12-23",
+      "days": 7
+    }
+  },
+  "gaps_count": 8
+}

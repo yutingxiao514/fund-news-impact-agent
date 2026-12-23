@@ -19,7 +19,7 @@ from common import DB, all_days, read_jsonl  # noqa: E402
 import sources as S  # noqa: E402
 import llm  # noqa: E402
 
-FOCUS_KEYWORDS = [
+FOCUS_KEYWORDS = [ 
     # 投研·市场与资产
     "沪指", "上证指数", "深成指", "创业板指", "科创50", "北证", "A股", "沪深", "成交额",
     "两市", "大盘", "指数", "收盘", "国债", "债市", "收益率", "逆回购", "MLF", "DR00",

@@ -304,6 +304,64 @@ main{max-width:1200px;margin:auto;padding:28px 24px 70px;min-height:70vh}
 .refresh-foot{font-size:12px;color:#a0a8b2;margin-top:14px;line-height:1.7}
 .refresh-foot b{color:var(--brand)}
 
+/* ---------- 二级分类 · 知识图谱（右侧互动图，不影响新闻列表） ---------- */
+.tag-layout{display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:28px;align-items:start}
+.tag-news-col{min-width:0}
+.kg-toggle{display:none}
+.kg-panel{position:sticky;top:82px;border:1px solid var(--line);border-radius:12px;background:linear-gradient(180deg,#fff 0%,var(--brand-soft2) 100%);overflow:hidden}
+.kg-head{display:flex;align-items:flex-start;gap:10px;padding:14px 14px 8px}
+.kg-head-txt{flex:1;min-width:0}
+.kg-title{font-size:15px;font-weight:800;letter-spacing:-.2px}
+.kg-sub{font-size:11px;color:var(--muted);margin-top:3px;line-height:1.55}
+.kg-btn{border:1px solid var(--line);background:#fff;border-radius:7px;padding:5px 9px;font-size:11px;color:#666;white-space:nowrap}
+.kg-btn:hover{border-color:var(--brand);color:var(--brand)}
+.kg-tools{display:flex;flex-wrap:wrap;gap:6px;padding:2px 14px 10px}
+.kg-chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:#fff;border-radius:12px;padding:3px 9px;font-size:11px;color:#666}
+.kg-chip i{width:7px;height:7px;border-radius:50%;display:inline-block}
+.kg-chip.off{opacity:.38}
+.kg-chip:hover{border-color:#bbb}
+.kg-canvas{position:relative;background:#f8fafd;border-top:1px solid #edf1f7;border-bottom:1px solid #edf1f7}
+.kg-canvas svg{display:block;width:100%;height:auto;touch-action:none;cursor:grab;user-select:none}
+.kg-canvas svg.dragging{cursor:grabbing}
+.kg-zoom{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:4px;z-index:4}
+.kg-zoom button{width:24px;height:24px;border-radius:6px;border:1px solid var(--line);background:rgba(255,255,255,.92);font-size:13px;color:#555;line-height:1}
+.kg-zoom button:hover{color:var(--brand);border-color:var(--brand)}
+.kg-tip{position:absolute;pointer-events:none;background:rgba(20,30,45,.92);color:#fff;border-radius:7px;padding:6px 9px;font-size:11px;line-height:1.55;z-index:8;display:none;max-width:220px}
+.kg-tip b{font-size:12px}
+.kg-pop{position:absolute;left:8px;right:8px;bottom:8px;max-height:56%;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px rgba(15,35,60,.18);z-index:7;display:none}
+.kg-pop.open{display:block}
+.kg-pop-head{position:sticky;top:0;display:flex;align-items:center;gap:8px;padding:9px 11px;background:#fff;border-bottom:1px solid var(--line);z-index:2}
+.kg-pop-head b{font-size:13px}
+.kg-pop-head span{font-size:11px;color:var(--muted);margin-left:auto}
+.kg-pop-close{font-size:16px;color:#999;padding:0 2px;line-height:1}
+.kg-pop-close:hover{color:var(--brand)}
+.kg-pop-list{display:flex;flex-direction:column;padding:4px 0}
+.kg-pop-item{display:flex;align-items:flex-start;gap:8px;padding:7px 11px;font-size:12px;line-height:1.6;color:#444;text-align:left;width:100%}
+.kg-pop-item:hover{background:var(--brand-soft2);color:var(--brand)}
+.kg-pop-item .kg-d{flex-shrink:0;font-size:11px;color:var(--muted);min-width:50px}
+.kg-pop-empty{padding:10px 11px;font-size:12px;color:#999}
+.kg-hint{padding:8px 14px;font-size:11px;color:#9aa3ad;line-height:1.6}
+.kg-node{cursor:pointer;transition:opacity .15s}
+.kg-view.hovering .kg-node{opacity:.2}
+.kg-view.hovering .kg-node.hot,.kg-view.hovering .kg-node.sel{opacity:1}
+.kg-view.hovering .kg-edge{opacity:.07}
+.kg-view.hovering .kg-edge.hot{opacity:1;stroke-opacity:.95}
+/* 知识图谱放大弹窗（宽屏「放大」与窄屏「知识图谱」按钮共用） */
+.kg-modal{position:fixed;inset:0;z-index:140;background:rgba(16,26,40,.48);backdrop-filter:blur(2px);display:none;align-items:center;justify-content:center;padding:18px}
+.kg-modal.open{display:flex}
+.kg-modal-box{background:#fff;border-radius:14px;width:min(1100px,97vw);height:min(88vh,900px);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+.kg-modal-content{display:flex;flex-direction:column;flex:1;min-height:0}
+.kg-modal-content .kg-head{padding:15px 18px 6px}
+.kg-modal-content .kg-title{font-size:18px}
+.kg-modal-content .kg-tools{padding:4px 18px 10px}
+.kg-modal-content .kg-canvas{flex:1;min-height:0}
+.kg-modal-content .kg-canvas svg{width:100%;height:100%}
+.kg-modal-content .kg-hint{flex-shrink:0}
+@media(max-width:1080px){
+  .tag-layout{display:block}
+  .kg-panel{display:none}
+  .kg-toggle{display:inline-flex;align-items:center;gap:5px}
+}
 @media(max-width:900px){
   .weekly-lists{grid-template-columns:1fr}
   .weekly-panorama{padding:16px}
@@ -430,6 +488,11 @@ body.api-on .api-only{display:inline-flex}
       <button class="db-btn" onclick="saveNavEditor()">保存</button>
     </div>
   </div>
+</div>
+
+<!-- 知识图谱放大弹窗 -->
+<div class="kg-modal" id="kgModal" onclick="if(event.target===this)closeKgModal()">
+  <div class="kg-modal-box"><div class="kg-modal-content" id="kgModalContent"></div></div>
 </div>
 
 <!-- 对话抽屉（后端可用时启用） -->
@@ -710,14 +773,230 @@ function renderTagPage(tag){
   DB.sections.forEach(function(s){s.items.forEach(function(it){
     if((it.tags||[]).indexOf(tag)>=0)items.push(it);
   })});
+  var kgd=kgData(tag);
   var h='<div class="section-head"><h2>其他 · '+esc(tag)+'</h2><span class="en">/ '+esc(tag)+'</span>'+
     '<span class="right">'+items.length+' 条相关新闻</span></div>';
   h+='<div class="tag-chips">'+OTHER_TAGS.map(function(t){
     return '<button class="tag-chip '+(t===tag?'active':'')+'" onclick="goTag(\''+esc(t)+'\')">'+esc(t)+'</button>';
-  }).join('')+'</div>';
-  h+=items.length?items.map(newsRowHTML).join(''):'<div class="empty-note">该分类暂无相关新闻。</div>';
+  }).join('')+(kgd?'<button class="tag-chip kg-toggle" onclick="openKgModal(\''+esc(tag)+'\')">◉ 知识图谱</button>':'')+'</div>';
+  var newsHtml=items.length?items.map(newsRowHTML).join(''):'<div class="empty-note">该分类暂无相关新闻。</div>';
+  if(kgd){
+    kgTitleMap={};
+    items.forEach(function(it){kgTitleMap[it.t]=it.id});
+    h+='<div class="tag-layout"><div class="tag-news-col" id="tagNewsCol">'+newsHtml+'</div>'+
+      '<aside class="kg-panel" id="kgPanel">'+kgPanelHTML(tag,false)+'</aside></div>';
+  }else{
+    h+=newsHtml;
+  }
   h+=archiveHTML();
   document.getElementById('main').innerHTML=h;
+  if(kgd){var panel=document.getElementById('kgPanel');if(panel)kgMount(panel,tag);}
+}
+
+/* ---------- 二级分类 · 知识图谱（SVG 互动：悬停高亮 / 点击看新闻 / 拖拽缩放 / 类型筛选） ---------- */
+var KG_TYPE={
+  theme:{n:'赛道主题',c:'#2563EB'},event:{n:'事件类型',c:'#EA580C'},index:{n:'指数 / 标的',c:'#059669'},
+  company:{n:'公司 / 机构',c:'#7C3AED'},product:{n:'ETF 产品',c:'#DB2777'},core:{n:'核心概念',c:'#111827'}
+};
+var KG_EDGE={core:'#94A3B8',theme_event:'#FB923C',company:'#A78BFA',index:'#34D399',product:'#F472B6'};
+var KG_FILTER_TYPES=['theme','event','index','company','product'];
+var kgTitleMap={};
+function kgData(tag){return (DB.kg&&DB.kg[tag])||null}
+function kgPanelHTML(tag,big){
+  var d=kgData(tag);if(!d)return '';
+  var chips='';
+  KG_FILTER_TYPES.forEach(function(k){
+    var cnt=(d.counts&&d.counts[k])||0;
+    if(!cnt)return;
+    chips+='<button class="kg-chip" data-kgtype="'+k+'" onclick="kgToggleType(this,\''+k+'\')"><i style="background:'+KG_TYPE[k].c+'"></i>'+KG_TYPE[k].n+' '+cnt+'</button>';
+  });
+  return '<div class="kg-head"><div class="kg-head-txt"><div class="kg-title">'+esc(tag)+' 全景知识图谱</div>'+
+    '<div class="kg-sub">基于新闻库全部 '+d.count+' 条 '+esc(tag)+' 新闻'+(d.range?' · '+esc(d.range):'')+' · 不随首页时间窗变化</div></div>'+
+    (big?'<button class="kg-btn" onclick="closeKgModal()">✕ 关闭</button>':'<button class="kg-btn" onclick="openKgModal(\''+esc(tag)+'\')">⤢ 放大</button>')+'</div>'+
+    '<div class="kg-tools">'+chips+'</div>'+
+    '<div class="kg-canvas">'+
+      '<svg viewBox="'+d.viewBox+'" preserveAspectRatio="xMidYMid meet"></svg>'+
+      '<div class="kg-zoom"><button onclick="kgZoomBtn(this,1.25)" title="放大">＋</button><button onclick="kgZoomBtn(this,0.8)" title="缩小">－</button><button onclick="kgResetBtn(this)" title="复位">⟲</button></div>'+
+      '<div class="kg-tip"></div><div class="kg-pop"></div>'+
+    '</div>'+
+    '<div class="kg-hint">悬停高亮关联 · 点击节点查看相关新闻 · 拖动平移 · 滚轮缩放 · 双击复位</div>';
+}
+function kgMount(scope,tag){
+  var d=kgData(tag);if(!d)return;
+  var svg=scope.querySelector('svg');if(!svg)return;
+  var canvas=scope.querySelector('.kg-canvas'),tip=scope.querySelector('.kg-tip'),pop=scope.querySelector('.kg-pop');
+  var byId={};d.nodes.forEach(function(n){byId[n.id]=n});
+  var st={k:1,tx:0,ty:0,sel:null,hover:null,hidden:{}};
+  var neighbors={};
+  d.edges.forEach(function(e){
+    (neighbors[e[0]]=neighbors[e[0]]||{})[e[1]]=1;
+    (neighbors[e[1]]=neighbors[e[1]]||{})[e[0]]=1;
+  });
+  var eh=[],nh=[];
+  d.edges.forEach(function(e,i){
+    var a=byId[e[0]],b=byId[e[1]];if(!a||!b)return;
+    var col=KG_EDGE[e[2]]||'#94A3B8',w=e[3]||1;
+    var lw=e[2]==='core'?0.04:(e[2]==='theme_event'?0.028+w*0.022:(e[2]==='company'?0.025+w*0.022:(e[2]==='index'?0.045:0.038)));
+    var op=e[2]==='core'?0.55:(e[2]==='theme_event'?0.4:0.62);
+    eh.push('<line class="kg-edge" data-s="'+esc(e[0])+'" data-t="'+esc(e[1])+'" x1="'+a.x+'" y1="'+a.y+'" x2="'+b.x+'" y2="'+b.y+'" stroke="'+col+'" stroke-width="'+lw.toFixed(3)+'" stroke-opacity="'+op+'" stroke-linecap="round"/>');
+  });
+  d.nodes.forEach(function(n){
+    var kind=n.type;
+    var g='<g class="kg-node" data-id="'+esc(n.id)+'" data-t="'+kind+'">'+
+      '<circle cx="'+n.x+'" cy="'+n.y+'" r="'+(n.r+0.13).toFixed(3)+'" fill="transparent"/>'+
+      '<circle cx="'+n.x+'" cy="'+n.y+'" r="'+n.r+'" fill="'+KG_TYPE[kind].c+'" stroke="#fff" stroke-width="'+(kind==='core'?0.06:0.035)+'"/>';
+    if(kind==='core'){
+      g+='<text x="0" y="0" text-anchor="middle" dominant-baseline="central" font-size="0.5" font-weight="800" fill="#fff">'+esc(n.id)+'</text>';
+      g+='<text x="'+n.lx+'" y="'+n.ly+'" text-anchor="middle" dominant-baseline="'+(n.va==='top'?'hanging':'auto')+'" font-size="'+(n.fs||0.24)+'" font-weight="700" fill="#1F2937">核心概念</text>';
+    }else{
+      if(kind==='theme'){
+        g+='<text x="'+n.x+'" y="'+n.y+'" text-anchor="middle" dominant-baseline="central" font-size="'+(n.r*0.72).toFixed(2)+'" font-weight="700" fill="#fff">'+n.w+'</text>';
+      }
+      var col={theme:'#1D4ED8',event:'#C2410C',index:'#047857',company:'#6D28D9',product:'#BE185D'}[kind];
+      var bold=(kind==='event'||kind==='theme')?'700':'600';
+      g+='<text class="kg-lbl" x="'+n.lx+'" y="'+n.ly+'" text-anchor="'+(n.ha==='end'?'end':(n.ha==='middle'?'middle':'start'))+'" dominant-baseline="'+(n.va==='top'?'hanging':(n.va==='bottom'?'auto':'central'))+'" font-size="'+(n.fs||0.24)+'" font-weight="'+bold+'" fill="'+col+'">'+esc(n.id)+'</text>';
+    }
+    g+='</g>';nh.push(g);
+  });
+  svg.innerHTML='<g class="kg-view"><g class="kg-edges">'+eh.join('')+'</g><g class="kg-nodes">'+nh.join('')+'</g></g>';
+  var view=svg.querySelector('.kg-view');
+  var nodeEls=Array.prototype.slice.call(svg.querySelectorAll('.kg-node'));
+  var edgeEls=Array.prototype.slice.call(svg.querySelectorAll('.kg-edge'));
+  var vb=d.viewBox.split(' ').map(Number);
+  var vcx=vb[0]+vb[2]/2,vcy=vb[1]+vb[3]/2;
+  function applyTf(){view.setAttribute('transform','translate('+st.tx.toFixed(3)+' '+st.ty.toFixed(3)+') scale('+st.k.toFixed(4)+')');}
+  function rootPt(ev){
+    var pt=svg.createSVGPoint();pt.x=ev.clientX;pt.y=ev.clientY;
+    var m=svg.getScreenCTM();return m?pt.matrixTransform(m.inverse()):{x:0,y:0};
+  }
+  function zoomAt(f,cx,cy){
+    var nk=Math.max(0.45,Math.min(8,st.k*f));f=nk/st.k;
+    st.tx=cx-(cx-st.tx)*f;st.ty=cy-(cy-st.ty)*f;st.k=nk;applyTf();
+  }
+  function setHover(id){
+    st.hover=id;
+    var focus=id||st.sel;
+    if(!focus){view.classList.remove('hovering');return;}
+    view.classList.add('hovering');
+    var nb=neighbors[focus]||{};
+    nodeEls.forEach(function(el){
+      var nid=el.getAttribute('data-id');
+      el.classList.toggle('hot',nid===focus||!!nb[nid]);
+      el.classList.toggle('sel',nid===st.sel);
+    });
+    edgeEls.forEach(function(el){
+      var s=el.getAttribute('data-s'),t=el.getAttribute('data-t');
+      el.classList.toggle('hot',s===focus||t===focus);
+    });
+  }
+  function showTip(node,ev){
+    var cnt=(node.n||[]).length;
+    tip.innerHTML='<b>'+esc(node.id)+'</b><br>'+(KG_TYPE[node.type]?KG_TYPE[node.type].n:'')+' · 相关新闻 '+cnt+' 条';
+    tip.style.display='block';
+    var r=canvas.getBoundingClientRect();
+    var x=ev.clientX-r.left+12,y=ev.clientY-r.top+12;
+    if(x+tip.offsetWidth>r.width-6)x=ev.clientX-r.left-12-tip.offsetWidth;
+    if(y+tip.offsetHeight>r.height-6)y=ev.clientY-r.top-12-tip.offsetHeight;
+    tip.style.left=Math.max(4,x)+'px';tip.style.top=Math.max(4,y)+'px';
+  }
+  function hideTip(){tip.style.display='none'}
+  function closePop(){pop.classList.remove('open')}
+  function openPop(node){
+    var list=(node.n||[]).map(function(i){return d.news[i]}).filter(Boolean);
+    var h='<div class="kg-pop-head"><b>'+esc(node.id)+'</b><span>相关新闻 '+list.length+' 条</span><button class="kg-pop-close" onclick="this.parentNode.parentNode.classList.remove(\'open\')">×</button></div><div class="kg-pop-list">';
+    if(!list.length)h+='<div class="kg-pop-empty">暂无关联新闻</div>';
+    list.forEach(function(x){
+      var title=x[0]||'',dt=x[1]||'',url=x[2]||'';
+      var pid=kgTitleMap[title];
+      if(pid){
+        h+='<button class="kg-pop-item" onclick="kgOpenNews(\''+pid+'\')"><span class="kg-d">'+esc(dt)+'</span><span>'+esc(title)+'</span></button>';
+      }else{
+        h+='<a class="kg-pop-item" href="'+esc(url)+'" target="_blank" rel="noopener"><span class="kg-d">'+esc(dt)+'</span><span>'+esc(title)+'</span></a>';
+      }
+    });
+    h+='</div>';
+    pop.innerHTML=h;pop.classList.add('open');
+  }
+  function applyFilter(){
+    nodeEls.forEach(function(el){
+      var t=el.getAttribute('data-t');
+      el.style.display=(t==='core'||!st.hidden[t])?'':'none';
+    });
+    edgeEls.forEach(function(el){
+      var a=byId[el.getAttribute('data-s')],b=byId[el.getAttribute('data-t')];
+      var off=(a&&st.hidden[a.type])||(b&&st.hidden[b.type]);
+      el.style.display=off?'none':'';
+    });
+  }
+  scope._kg={
+    zoom:function(f){zoomAt(f,vcx,vcy)},
+    reset:function(){st.k=1;st.tx=0;st.ty=0;applyTf();st.sel=null;closePop();setHover(null)},
+    toggle:function(kind,btn){
+      st.hidden[kind]=!st.hidden[kind];
+      if(btn)btn.classList.toggle('off',!!st.hidden[kind]);
+      applyFilter();
+    }
+  };
+  var drag=null;
+  svg.addEventListener('pointerdown',function(ev){
+    if(ev.button!==0)return;
+    var g=ev.target.closest?ev.target.closest('.kg-node'):null;
+    drag={p:rootPt(ev),tx:st.tx,ty:st.ty,moved:false,node:g?g.getAttribute('data-id'):null};
+    svg.classList.add('dragging');
+    try{svg.setPointerCapture(ev.pointerId)}catch(e){}
+  });
+  svg.addEventListener('pointermove',function(ev){
+    if(drag){
+      var p=rootPt(ev),dx=p.x-drag.p.x,dy=p.y-drag.p.y;
+      if(Math.abs(dx)+Math.abs(dy)>0.12)drag.moved=true;
+      st.tx=drag.tx+dx;st.ty=drag.ty+dy;applyTf();
+      if(drag.moved){hideTip();return;}
+    }
+    var g=ev.target.closest?ev.target.closest('.kg-node'):null;
+    if(g){
+      var node=byId[g.getAttribute('data-id')];
+      if(node){if(st.hover!==node.id)setHover(node.id);showTip(node,ev);}
+    }else{
+      if(st.hover){setHover(null);}
+      hideTip();
+    }
+  });
+  function endDrag(ev,cancel){
+    if(!drag)return;
+    var d0=drag;drag=null;svg.classList.remove('dragging');
+    if(cancel||d0.moved)return;
+    if(d0.node&&byId[d0.node]){
+      var node=byId[d0.node];st.sel=node.id;setHover(st.hover);openPop(node);
+    }else{
+      st.sel=null;closePop();setHover(st.hover);
+    }
+  }
+  svg.addEventListener('pointerup',function(ev){endDrag(ev,false)});
+  svg.addEventListener('pointercancel',function(ev){endDrag(ev,true)});
+  svg.addEventListener('pointerleave',function(){if(!drag){setHover(null);hideTip();}});
+  svg.addEventListener('dblclick',function(){scope._kg.reset()});
+  svg.addEventListener('wheel',function(ev){
+    ev.preventDefault();
+    var p=rootPt(ev);
+    zoomAt(ev.deltaY<0?1.15:1/1.15,p.x,p.y);
+  },{passive:false});
+}
+function kgZoomBtn(btn,f){var s=btn.closest('.kg-panel,.kg-modal-content');if(s&&s._kg)s._kg.zoom(f)}
+function kgResetBtn(btn){var s=btn.closest('.kg-panel,.kg-modal-content');if(s&&s._kg)s._kg.reset()}
+function kgToggleType(btn,kind){var s=btn.closest('.kg-panel,.kg-modal-content');if(s&&s._kg)s._kg.toggle(kind,btn)}
+function kgOpenNews(id){closeKgModal();openDetail(id)}
+function openKgModal(tag){
+  if(!kgData(tag))return;
+  var box=document.getElementById('kgModalContent');
+  box.innerHTML=kgPanelHTML(tag,true);
+  document.getElementById('kgModal').classList.add('open');
+  document.body.style.overflow='hidden';
+  kgMount(box,tag);
+}
+function closeKgModal(){
+  var m=document.getElementById('kgModal');if(!m||!m.classList.contains('open'))return;
+  m.classList.remove('open');
+  if(!document.getElementById('detail').classList.contains('open'))document.body.style.overflow='';
 }
 function goTag(tag){
   state.view='tag';state.tag=tag;state.term='';state.otherOpen=false;
@@ -1308,7 +1587,7 @@ function runNow(){
 }
 initApi();
 
-document.addEventListener('keydown',function(e){if(e.key==='Escape'){closeDetail();hideAbout();document.getElementById('refreshMask').classList.remove('open');closeNavEditor();if(state.otherOpen){state.otherOpen=false;renderNav();}}});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){closeKgModal();closeDetail();hideAbout();document.getElementById('refreshMask').classList.remove('open');closeNavEditor();if(state.otherOpen){state.otherOpen=false;renderNav();}}});
 document.addEventListener('click',function(e){if(state.otherOpen&&!e.target.closest('#navOther')){state.otherOpen=false;renderNav();}});
 renderNav();renderHome();
 </script>
