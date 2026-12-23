@@ -1160,7 +1160,7 @@ function renderHome(){
     if(relatedItems.length<2&&x.it.id!==heroItem.id&&relatedItems.indexOf(x.it)<0)relatedItems.push(x.it);
   });
 
-  // 右侧：高风险关注，五个板块各取风险最高的一条（避开头条与左侧相关卡片）
+  // 右侧：关注，五个板块各取风险最高的一条（避开头条与左侧相关卡片）
   var focus=[];
   [0,1,2,3,4].forEach(function(si){
     var secPool=pool.filter(function(x){return x.it.si===si});
@@ -1188,7 +1188,7 @@ function renderHome(){
     '<div class="related-grid">'+relatedItems.map(function(x){
       return '<div class="related-card"><div class="src">'+esc(x.src[0].n)+'</div><div class="t" onclick="openDetail(\''+x.id+'\')">'+esc(x.t)+'</div></div>';
     }).join('')+'</div>'+renderWeekly()+'</div>'+
-    '<div class="focus-col"><div class="section-head"><h2>高风险关注</h2><span class="en">/ Risk Watch</span><span class="right" onclick="go(\'home\')">全部板块 →</span></div>'+
+    '<div class="focus-col"><div class="section-head"><h2>关注</h2><span class="en">/ Risk Watch</span><span class="right" onclick="go(\'home\')">全部板块 →</span></div>'+
     '<div class="focus-list">'+focus.map(function(x){
       return '<div class="focus-item"><div class="fi-tag">'+esc(x.cat)+'</div>'+
         '<div class="fi-title" onclick="openDetail(\''+x.id+'\')">'+esc(x.t)+'</div>'+
