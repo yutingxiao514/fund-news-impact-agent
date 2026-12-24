@@ -261,6 +261,14 @@ main{max-width:1200px;margin:auto;padding:28px 24px 70px;min-height:70vh}
 .rp-item .rp-dot{flex-shrink:0;width:7px;height:7px;border-radius:50%;background:#c53030;margin-top:8px}
 .risk-basis{margin-top:11px;padding-top:11px;border-top:1px dashed #f0d6d6;font-size:13px;line-height:1.7;color:#7a6a6a}
 .risk-basis b{color:#a32d2d;font-weight:700}
+/* ---------- 详情页 · 相关新闻链接（风险板块之后） ---------- */
+.rel-list{display:flex;flex-direction:column;gap:8px}
+.rel-item{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:#fff;text-decoration:none;transition:border-color .15s,background .15s}
+.rel-item:hover{border-color:var(--brand);background:var(--brand-soft2)}
+.rel-date{flex-shrink:0;font-size:12px;color:var(--muted);min-width:52px;line-height:1.7}
+.rel-cat{flex-shrink:0;font-size:11px;color:var(--brand);background:var(--brand-soft2);border-radius:4px;padding:1px 6px;margin-top:2px;line-height:1.6}
+.rel-title{font-size:13.5px;line-height:1.7;color:#333;font-weight:600}
+.rel-item:hover .rel-title{color:var(--brand)}
 
 /* ---------- 机构观点（仅机构名 + 链接） ---------- */
 .inst-links{margin-top:34px}
@@ -1358,6 +1366,16 @@ function openDetail(id){
         return '<div class="rp-item"><span class="rp-dot"></span><span>'+esc(p.text)+'</span></div>';
       }).join('')+'</div>'+basisHtml+
       '</div></div>';
+  }
+  // ⑥ 相关新闻链接（放在风险板块后）
+  if(item.related_news&&item.related_news.length){
+    h+='<div class="d-block d-related"><div class="d-block-h"><span class="bar"></span><h3>相关新闻</h3><span class="en">/ Related News</span></div>'+
+      '<div class="rel-list">'+item.related_news.map(function(r){
+        return '<a class="rel-item" href="'+esc(r.url)+'" target="_blank" rel="noopener">'+
+          '<span class="rel-date">'+esc(r.date||'')+'</span>'+
+          (r.cat?'<span class="rel-cat">'+esc(r.cat)+'</span>':'')+
+          '<span class="rel-title">'+esc(r.title||'')+' ↗</span></a>';
+      }).join('')+'</div></div>';
   }
   h+='<div class="d-footer">事实与判断分离，标注【推演】者为逻辑推演而非事实。以上内容基于公开数据和量化分析，仅供参考，不构成投资建议。市场有风险，投资需谨慎。过往表现不预示未来收益。</div>';
   document.getElementById('detailInner').innerHTML=h;

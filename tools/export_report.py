@@ -70,7 +70,29 @@ def latest_assessments(event_ids=None):
     return best
 
 
-def build_sections(start, end):
+def _related_links(a):
+    """取关联推演实际引用到的相关新闻，供页面在风险板块后以链接展示。"""
+    corr = a.get("correlation") or {}
+    rel_map = {r.get("event_id"): r for r in (corr.get("related") or []) if r.get("event_id")}
+    used_ids = []
+    for x in (corr.get("related_used") or []):
+        eid = x.get("event_id") if isinstance(x, dict) else None
+        if eid and eid in rel_map and eid not in used_ids:
+            used_ids.append(eid)
+    out = []
+    for eid in used_ids:
+        r = rel_map[eid]
+        out.append({
+            "event_id": eid,
+            "title": r.get("title") or "",
+            "date": dates.format_label(r.get("pub_date") or ""),
+            "cat": r.get("cat") or "",
+            "url": r.get("url") or "",
+        })
+    return out
+
+
+def build_sections(start, end, corr_test=None):
     raws, day_of = load_raw_index()
     events, excluded = load_events_in_window(start, end, day_of)
     asmt = latest_assessments({e["event_id"] for e in events})
@@ -108,6 +130,10 @@ def build_sections(start, end):
                 if a.get("pattern_key"):
                     risk["pattern_key"] = a["pattern_key"]
                 it["risk"] = risk
+            if not corr_test or e["event_id"] == corr_test:
+                rel_links = _related_links(a)
+                if rel_links:
+                    it["related_news"] = rel_links
             items.append(it)
         sections.append({"name": SECTION_NAMES[si] if si < len(SECTION_NAMES) else "板块%d" % si,
                          "items": items})
@@ -135,6 +161,7 @@ def main():
     ap.add_argument("--date", help="窗口终点日期 YYYY-MM-DD（默认今天）")
     ap.add_argument("--window-days", type=int, help="窗口天数（默认按 settings：未启用定时采集=7）")
     ap.add_argument("--out", default=str(ASSETS / "report_data_generated.py"))
+    ap.add_argument("--corr-test", default="", help="仅对指定 event_id 输出相关新闻链接（单条测试；不传则全部输出）")
     a = ap.parse_args()
 
     settings = S.load_settings()
@@ -144,7 +171,7 @@ def main():
     start, end = S.window_range(target, days)
     window_label = "%s 至 %s" % (start, end)
 
-    sections, excluded = build_sections(start, end)
+    sections, excluded = build_sections(start, end, corr_test=(a.corr_test or None))
     n_news = sum(len(s["items"]) for s in sections)
     if n_news == 0:
         raise SystemExit("!! 窗口 %s（%d 天）内没有任何事件，拒绝生成空视图" % (window_label, days))

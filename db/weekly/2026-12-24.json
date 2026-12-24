@@ -1,0 +1,166 @@
+{
+  "date": "2026-12-24",
+  "window_start": "2026-12-18",
+  "window_end": "2026-12-24",
+  "window_days": 7,
+  "generated_at": "2026-12-24T09:41:00",
+  "summary": "本周跨境ETF高溢价与QDII限购升温、宽基ETF资金持续放量流入，公募发行清盘双高叠加销售服务费下调，海外央行紧缩分化与科技、黄金波动加大，投研销售合规需协同应对。",
+  "drivers": [
+    {
+      "text": "跨境ETF溢价高企，纳指科技ETF景顺达38.25%，多只停牌且QDII限额降至1元，销售须前置风险提示与适当性管理。",
+      "refs": [
+        {
+          "event_id": "ev-20261218-124",
+          "title": "纳指科技ETF景顺收盘溢价达38.25%，高溢价风险凸显",
+          "url": "https://www.chnfund.com/article/ff0ddb11-b803-1718-66de-3a2598fa5ef1",
+          "source": "中国基金报",
+          "date": "12月18日"
+        },
+        {
+          "event_id": "ev-20261218-122",
+          "title": "富国纳斯达克100ETF溢价过高，12月18日开市停牌至10:30",
+          "url": "https://www.chnfund.com/article/978aa62c-9cb0-a235-5de5-3a2598fae42c",
+          "source": "中国基金报",
+          "date": "12月18日"
+        },
+        {
+          "event_id": "ev-20261218-126",
+          "title": "纳指100ETF博时因大幅溢價，12月18日开市至10:30临时停牌",
+          "url": "https://www.chnfund.com/article/b8cf6827-477d-bee9-3e43-3a2598fa469e",
+          "source": "中国基金报",
+          "date": "12月18日"
+        },
+        {
+          "event_id": "ev-20261218-127",
+          "title": "标普500ETF博时因大幅溢价停牌半小时提示风险",
+          "url": "https://www.chnfund.com/article/d2f84705-e09a-c117-f309-3a2598fa370d",
+          "source": "中国基金报",
+          "date": "12月18日"
+        }
+      ]
+    },
+    {
+      "text": "宽基ETF资金加速流入，12月23日净申购211.24亿元、宽基179.45亿元，投研需跟踪资金结构并匹配产品供给。",
+      "refs": [
+        {
+          "event_id": "ev-20261224-040",
+          "title": "12月23日ETF整体净申购211.24亿元，宽基净申购179.45亿元",
+          "url": "https://www.cls.cn/detail/2571164",
+          "source": "财联社电报",
+          "date": "12月24日"
+        },
+        {
+          "event_id": "ev-20261224-017",
+          "title": "宽基ETF尾盘罕见放量，成交额年内次低下资金加速流入",
+          "url": "https://www.cls.cn/detail/2571152",
+          "source": "财联社头条",
+          "date": "12月24日"
+        },
+        {
+          "event_id": "ev-20261224-065",
+          "title": "昨日ETF净流入211.68亿元，宽基型产品是主要流入方向",
+          "url": "https://www.sdenews.cn/html/2026/12/24/558134.shtml",
+          "source": "搜索结果",
+          "date": "12月24日"
+        }
+      ]
+    },
+    {
+      "text": "公募发行与清盘双高，年内新发1728只、清盘352只，销售服务费下调，经营需强化产品全生命周期与成本管控。",
+      "refs": [
+        {
+          "event_id": "ev-20261221-075",
+          "title": "公募发行与清盘两端放量，产品供给加速出清",
+          "url": "https://www.21jingji.com/article/20261220/herald/a8ca7d7b5dbe0eddf8c51b0ca1e2b4ea.html",
+          "source": "搜索结果",
+          "date": "12月20日"
+        },
+        {
+          "event_id": "ev-20261221-066",
+          "title": "公募基金下调销售服务费，费率让利再进一步",
+          "url": "https://fund.eastmoney.com/a/202612183959298052.html",
+          "source": "东方财富网",
+          "date": "12月18日"
+        },
+        {
+          "event_id": "ev-20261221-018",
+          "title": "年度新发基金数量创新高，发行退出同步加快",
+          "url": "https://www.chnfund.com/article/AR01e287f6-7d90-5a28-3ed9-3a25a5bee590",
+          "source": "中国基金报",
+          "date": "12月20日"
+        }
+      ]
+    },
+    {
+      "text": "日央行偏鹰或续加息、英央行按兵不动，全球紧缩分化，金价年内跌约16%，投研需强化跨资产与汇率风险管理。",
+      "refs": [
+        {
+          "event_id": "ev-20261218-105",
+          "title": "日本央行：若经济和物价符合预期，将继续上调政策利率",
+          "url": "https://www.chnfund.com/article/da32eb55-1114-a94e-dc7c-3a2599461307",
+          "source": "中国基金报",
+          "date": "12月18日"
+        },
+        {
+          "event_id": "ev-20261218-143",
+          "title": "英央行意外按兵不动、欧央行释放观望信号，全球加息阵营趋于分化",
+          "url": "https://www.cls.cn/detail/2565630",
+          "source": "财联社头条",
+          "date": "12月18日"
+        },
+        {
+          "event_id": "ev-20261223-042",
+          "title": "金价年内预计跌约16%，华尔街仍看多明年重返5000美元",
+          "url": "https://www.cls.cn/detail/2569859",
+          "source": "财联社头条",
+          "date": "12月23日"
+        }
+      ]
+    }
+  ],
+  "next_week": [
+    {
+      "text": "跟踪美国11月核心PCE物价指数，市场预期同比上涨3.3%，关注其对海外利率预期的影响。",
+      "refs": [
+        {
+          "event_id": "ev-20261221-028",
+          "title": "美股节前迎核心PCE通胀考验，华尔街期待圣诞行情回归",
+          "url": "https://www.cls.cn/detail/2566881",
+          "source": "财联社头条",
+          "date": "12月20日"
+        }
+      ]
+    },
+    {
+      "text": "关注央行跨年时点流动性投放节奏及资金面变化。",
+      "refs": [
+        {
+          "event_id": "ev-20261221-170",
+          "title": "央行资金调控长端节奏，关注跨年流动性投放",
+          "url": "https://www.cnfin.com/yw-lb/detail/20261221/4511793_1.html",
+          "source": "新华财经",
+          "date": "12月21日"
+        },
+        {
+          "event_id": "ev-20261221-084",
+          "title": "央行开展3960亿元隔夜逆回购操作，中标利率1.25%",
+          "url": "https://www.chnfund.com/article/4a7154c1-68de-5f29-ba19-3a25a85d3c81",
+          "source": "中国基金报",
+          "date": "12月21日"
+        }
+      ]
+    },
+    {
+      "text": "跟踪12月28日港股通ETF联接恢复申赎安排，以及12月24日至27日非港股通交易日的申赎暂停影响。",
+      "refs": [
+        {
+          "event_id": "ev-20261223-001",
+          "title": "华宝港股通恒生中国30ETF联接24日起暂停申赎及定投",
+          "url": "https://www.chnfund.com/article/e8f653e4-1d1c-0386-bc2a-3a25b30910b2",
+          "source": "中国基金报",
+          "date": "12月23日"
+        }
+      ]
+    }
+  ]
+}
