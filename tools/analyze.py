@@ -13,6 +13,7 @@
     py -3 tools/analyze.py --date 2026-12-17
     py -3 tools/analyze.py --date 2026-12-17 --limit 5
     py -3 tools/analyze.py --date 2026-12-17 --no-merge   # 只分析不合并
+    py -3 tools/analyze.py --correlate --date 2026-12-23  # 关联推演：近30天最多5条相关新闻，融合风险点
 """
 import argparse, datetime, json, sys, time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -26,6 +27,7 @@ from common import DB, CATS, CAT_CODES, read_jsonl, append_jsonl, next_ids, all_
 import dates  # noqa: E402
 import llm  # noqa: E402
 import cluster  # noqa: E402
+import related  # noqa: E402
 
 SUBTAGS = ["ETF", "科技", "AI", "黄金"]
 
@@ -48,6 +50,26 @@ SYSTEM = """你是专业基金从业人员，对一条基金相关新闻做结�
 5. 不使用任何打分、分数、百分比评级。
 6. 涉及影响推演时：点明直接原因与深层背景；引用历史同类事件或历史数据必须能标注来源与时间，无依据的不写、不编造；按基金类型传导时只写有明确影响逻辑或实质影响的类型，其余不写；不输出具体投资建议。
 7. tags 只从给定标题与摘要判断，可多选也可为空；不属于 ETF/科技/AI/黄金 的不要硬凑。"""
+
+CORRELATE_MARKER = "关联分析：结合近30天相关新闻融合风险点"
+CORRELATE_DAYS = 30
+CORRELATE_TOP_N = 5
+CORRELATE_BATCH = 4
+LEVEL_RANK = {"low": 1, "mid": 2, "high": 3}
+
+CORRELATE_SYSTEM = """你是专业基金从业人员，需要对多条目标新闻分别做「跨新闻关联推演」，找出风险点并融合进各自风险点清单。
+输入会给出多条目标新闻（每条含 event_id、目标新闻内容、已有观点/风险、以及它近30天最多5条关联新闻）。
+只输出一个 JSON 对象，不要解释、不要 markdown 代码块。格式：
+{"results":[{"event_id":"目标事件ID","new_points":["【关联推演】风险点描述（关联：12月21日《关联新闻标题》）"],"level":"high|mid|low"或null,"basis":"一句话评级依据（无新增风险且等级未变时留空字符串）","related_used":[{"event_id":"关联事件ID","reason":"它与目标新闻如何关联、影响了什么风险判断"}]}]}
+规则（对每条目标新闻分别适用）：
+1. new_points 只写「在原风险点之外、由目标新闻与它的关联新闻共同推演出」的新增风险点，不要重复目标新闻原有的风险点；0~3 条，无新增就返回空数组。
+2. 每条 new_points 必须以「【关联推演】」开头，一句话说清三件事：风险点在哪里、传导路径（如 海外加息→美元走强→黄金承压→黄金ETF资金流出）、影响哪些基金类型；句末用括号标注依据的关联新闻日期和简短标题，如（关联：12月21日《标题》）。
+3. 只有与目标新闻存在明确逻辑关联（同一公司/行业/产品、上下游传导、同一政策或宏观变量等）才可推演；仅仅题材相近不硬凑。
+4. 事实只能来自给定的目标新闻与该条的关联新闻，不得编造数据、来源、链接或历史；关联依据不足就返回空数组。
+5. level 是融合后的整体风险等级：不得低于该目标新闻原等级（原等级会在输入中给出）；只有关联推演显示风险实质加大时才上调；原无等级且推演有实质风险时可给 low 或 mid，确属重大风险才给 high。
+6. basis：只有新增了风险点或调整了等级时，给一句话融合后的整体评级依据；否则返回空字符串。
+7. 不使用任何打分、分数、百分比评级；不输出具体投资建议；事实与推演分离，推演内容不得写成既成事实。
+8. 输入几条目标新闻就必须输出几条结果，每条带对应 event_id，不得遗漏。"""
 
 TAG_SYSTEM = """你是基金新闻二级分类员。把每条新闻归入以下二级分类（可多选，也可为空）：
 - ETF：ETF 产品、指数基金、被动投资、ETF 资金流/发行/上市/交易等
@@ -321,6 +343,197 @@ def reanalyze_all(date):
     print("全量重分析完成：成功 %d / 失败 %d / 总计 %d" % (done, fail, len(events)))
 
 
+def _points_to_texts(points):
+    out = []
+    for p in points or []:
+        t = (p.get("text") if isinstance(p, dict) else str(p)) or ""
+        t = t.strip()
+        if t and t not in out:
+            out.append(t)
+    return out
+
+
+def _correlate_input(ev, old, rels):
+    """拼关联推演的 LLM 输入（目标新闻 + 已有风险 + 最多5条关联新闻）。"""
+    old_level = old.get("level") if old.get("level") in LEVEL_RANK else None
+    old_points = _points_to_texts(old.get("risk_points"))
+    lines = [
+        "目标新闻：",
+        "日期：%s｜板块：%s｜二级标签：%s" % (
+            ev.get("pub_date") or ev.get("date") or "", ev.get("cat") or "",
+            "、".join(ev.get("tags") or []) or "无"),
+        "标题：%s" % (ev.get("title") or ""),
+        "摘要：%s" % (ev.get("summary") or "（无摘要）"),
+        "当前观点：%s" % ("；".join(old.get("view") or []) or "无"),
+        "当前风险等级：%s" % (old_level or "无"),
+        "当前风险点：%s" % ("；".join(old_points) or "无"),
+        "当前评级依据：%s" % (old.get("basis") or "无"),
+        "",
+        "近期关联新闻（近30天内，最多5条，仅作为关联推演依据）：",
+    ]
+    for i, r in enumerate(rels, 1):
+        lines.append("%d. [%s] 日期：%s｜板块：%s｜二级标签：%s｜标题：%s｜摘要：%s｜关联线索：%s" % (
+            i, r.get("event_id"), r.get("pub_date"), r.get("cat"),
+            "、".join(r.get("tags") or []) or "无", r.get("title"),
+            r.get("summary") or "（无摘要）", "、".join(r.get("shared") or []) or "标题相似"))
+    return "\n".join(lines)
+
+
+def _parse_corr_item(raw):
+    pts = raw.get("new_points") or []
+    if isinstance(pts, str):
+        pts = [pts]
+    pts = [str(x).strip() for x in pts if str(x).strip()][:3]
+    out_pts = []
+    for p in pts:
+        if not p.startswith("【关联推演】"):
+            p = "【关联推演】" + p
+        if p not in out_pts:
+            out_pts.append(p)
+    lvl = raw.get("level")
+    if lvl not in LEVEL_RANK:
+        lvl = None
+    used = []
+    for x in (raw.get("related_used") or []):
+        if isinstance(x, dict) and x.get("event_id"):
+            used.append({"event_id": str(x["event_id"]), "reason": str(x.get("reason") or "")[:160]})
+    return {"new_points": out_pts, "level": lvl,
+            "basis": str(raw.get("basis") or "").strip(), "related_used": used[:5]}
+
+
+def _correlate_batch_call(batch):
+    """一批（最多4条）目标新闻一次调用 LLM；返回 {event_id: 解析结果}。"""
+    parts = ["请对以下 %d 条目标新闻分别做关联推演，严格按系统要求输出 results JSON（每条都要有对应结果）：" % len(batch)]
+    for i, (ev, old, rels) in enumerate(batch, 1):
+        parts.append("\n===== 目标 %d（event_id=%s）=====" % (i, ev["event_id"]))
+        parts.append(_correlate_input(ev, old, rels))
+    parts.append("\n请输出 {\"results\":[...]}，results 数量必须为 %d。" % len(batch))
+    user = "\n".join(parts)
+    last = None
+    for _ in range(2):
+        try:
+            raw = llm.chat_json(CORRELATE_SYSTEM, user, timeout=180)
+            rows = raw.get("results")
+            if not isinstance(rows, list):
+                raise ValueError("缺少 results 数组")
+            out = {}
+            for r in rows:
+                if isinstance(r, dict) and r.get("event_id"):
+                    out[str(r["event_id"])] = _parse_corr_item(r)
+            if not out:
+                raise ValueError("results 为空")
+            return out
+        except Exception as e:
+            last = e
+            time.sleep(1.0)
+    raise last
+
+
+def correlate_all(date, limit=0, since=None):
+    """关联推演：对未合并事件结合近30天关联新闻，将推演出的风险点融合进风险点并追加新 revision。
+
+    断点续跑：最新 assessment 的 reason 已是 CORRELATE_MARKER 的事件跳过。
+    每条最多关联 5 条（可跨日期、跨板块），时间范围以目标事件日期为中心前后 30 天。
+    """
+    if not llm.available():
+        print("!! 未配置 DEEPSEEK_API_KEY，跳过关联推演")
+        return
+    all_events = _active_events()
+    if since:
+        all_events = [e for e in all_events if (e.get("pub_date") or e.get("date") or "") >= since]
+    latest = _latest_assessments()
+    todo = [e for e in all_events
+            if (latest.get(e["event_id"]) or {}).get("reason") != CORRELATE_MARKER]
+    todo.sort(key=lambda e: (e.get("pub_date") or e.get("date") or "", e.get("event_id") or ""), reverse=True)
+    total_todo = len(todo)
+    if limit and limit > 0:
+        todo = todo[:limit]
+    print("关联推演：事件 %d 个，已完成跳过 %d 个，本轮处理 %d 个（关联范围：近%d天，最多%d条）"
+          % (len(all_events), len(all_events) - total_todo, len(todo), CORRELATE_DAYS, CORRELATE_TOP_N),
+          flush=True)
+    if not todo:
+        return
+    idx = related.get_index(max_days=CORRELATE_DAYS, top_n=CORRELATE_TOP_N, refresh=True)
+    tasks = []
+    for e in todo:
+        rels = idx.related_for(e["event_id"])
+        if rels:
+            tasks.append((e, rels))
+    no_rel = len(todo) - len(tasks)
+    print("  有可关联新闻的事件 %d 个，无关联跳过 %d 个" % (len(tasks), no_rel), flush=True)
+    if not tasks:
+        return
+    ids = [a.get("assessment_id") for day in all_days("assessments")
+           for a in read_jsonl(DB / "assessments" / (day + ".jsonl"))]
+    done = fail = 0
+    batches = []
+    for i in range(0, len(tasks), CORRELATE_BATCH):
+        chunk = []
+        for e, rels in tasks[i:i + CORRELATE_BATCH]:
+            old = latest.get(e["event_id"]) or {}
+            chunk.append((e, old, rels))
+        batches.append(chunk)
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        futs = {ex.submit(_correlate_batch_call, chunk): chunk for chunk in batches}
+        for fut in as_completed(futs):
+            chunk = futs[fut]
+            try:
+                resmap = fut.result()
+            except Exception as ex2:
+                fail += len(chunk)
+                print("  FAIL batch(%d条)：%s" % (len(chunk), ex2), flush=True)
+                continue
+            for e, old, rels in chunk:
+                res = resmap.get(e["event_id"])
+                if not res:
+                    fail += 1
+                    print("  MISS %s %s（批量结果缺该条）" % (e["event_id"], (e.get("title") or "")[:24]), flush=True)
+                    continue
+                old_level = old.get("level") if old.get("level") in LEVEL_RANK else None
+                old_points = _points_to_texts(old.get("risk_points"))
+                new_points = [p for p in res["new_points"] if p not in old_points]
+                all_points = old_points + new_points
+                level = old_level
+                if res["level"] and (not level or LEVEL_RANK[res["level"]] > LEVEL_RANK[level]):
+                    level = res["level"]
+                if not level and all_points:
+                    level = res["level"] or "low"
+                changed_level = (level or "unrated") != (old_level or "unrated")
+                basis = old.get("basis") or ""
+                if (new_points or changed_level) and res.get("basis"):
+                    basis = res["basis"]
+                rev_old = int(old.get("revision", 1) or 1)
+                aid = next_ids("as", date, ids, 1)[0]
+                ids.append(aid)
+                urls = []
+                for u in list(old.get("evidence_urls") or []) + [e.get("url")] + [r.get("url") for r in rels]:
+                    if u and u not in urls:
+                        urls.append(u)
+                rec = {
+                    "assessment_id": aid, "event_id": e["event_id"], "date": date,
+                    "level": level or "unrated", "view": old.get("view") or [],
+                    "risk_points": [{"text": t} for t in all_points],
+                    "evidence_urls": urls,
+                    "assessor": "agent", "revision": rev_old + 1 if old else 1,
+                    "reason": CORRELATE_MARKER, "reason_source": "llm",
+                    "basis": basis, "pattern_key": old.get("pattern_key", ""),
+                    "correlation": {
+                        "window_days": CORRELATE_DAYS,
+                        "related": [{"event_id": r.get("event_id"), "title": r.get("title"),
+                                     "pub_date": r.get("pub_date"), "cat": r.get("cat"),
+                                     "url": r.get("url"), "shared": r.get("shared") or []} for r in rels],
+                        "related_used": res.get("related_used") or [],
+                        "new_points": new_points,
+                    },
+                }
+                append_jsonl(DB / "assessments" / (date + ".jsonl"), [rec])
+                done += 1
+                if done % 10 == 0 or done == len(tasks):
+                    print("  进度：%d/%d 完成（失败 %d）" % (done, len(tasks), fail), flush=True)
+    print("关联推演完成：成功 %d / 失败 %d / 无关联跳过 %d / 本轮候选 %d"
+          % (done, fail, no_rel, len(tasks)), flush=True)
+
+
 TAG_BATCH = 15
 
 
@@ -413,6 +626,9 @@ def main():
                     help="全量重新分析：对全部未合并事件重新生成观点与风险评级（追加更高 revision，可断点续跑）")
     ap.add_argument("--tag-all", action="store_true",
                     help="全量重新打二级标签（ETF/科技/AI/黄金），写回 events")
+    ap.add_argument("--correlate", action="store_true",
+                    help="关联推演：结合近30天最多5条相关新闻（跨日期跨板块），把推演出的风险点融合进风险点")
+    ap.add_argument("--since", default="", help="仅处理发布日期不早于该日期的事件（YYYY-MM-DD，配合 --correlate）")
     a = ap.parse_args()
 
     if a.reanalyze:
@@ -420,6 +636,9 @@ def main():
         return
     if a.tag_all:
         tag_all()
+        return
+    if a.correlate:
+        correlate_all(a.date, limit=a.limit, since=a.since or None)
         return
 
     raws = pending_raws(a.date)

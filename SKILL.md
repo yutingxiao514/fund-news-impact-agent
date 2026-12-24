@@ -154,6 +154,6 @@ agent_created: true
 - `server/agent.py`：legacy 手写 function-calling 循环（回退用）；`SYSTEM` 提示词两套实现共用。
 - `server/agent_tools.py`：7 个工具的唯一实现（list\_gaps / search\_news / read\_page / verify\_news / add\_raw / reassess / get\_event）。
 - `server/conversations.py`：会话持久化 `db/conversations/<date>.jsonl`；`server/trace.py`：每轮 trace `db/trace/<date>.jsonl`（仅本地）。
-- `tools/`：`collect.py`（双通道采集）、`analyze.py`（LLM 分类/观点/风险评级/聚类合并，`--limit 0` 全量）、`verify.py`（核实）、`cluster.py`、`export_report.py`、`lint.py`、`smoke.py` 等。
+- `tools/`：`collect.py`（双通道采集）、`analyze.py`（LLM 分类/观点/风险评级/聚类合并，`--limit 0` 全量；`--correlate` 结合近30天最多5条跨日期跨板块相关新闻做关联推演，把推演风险点融合进风险点）、`related.py`（关联新闻检索）、`verify.py`（核实）、`cluster.py`、`export_report.py`、`lint.py`、`smoke.py` 等。
 - `tests/agent_cases.json` + `tests/run_agent_cases.py`：对话助手回归用例（临时库运行）。
 - 启动：`.venv\Scripts\python.exe -m uvicorn server.app:app --host 127.0.0.1 --port 8765`。
